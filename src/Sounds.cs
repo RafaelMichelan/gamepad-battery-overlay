@@ -1,6 +1,6 @@
-// Efeitos sonoros das notificações, gerados por síntese (nenhum arquivo de som externo).
-// Cada som é uma sequência de notas curtas tipo "sino": tom fundamental + harmônicos que somem rápido,
-// ataque de 4 ms e decaimento exponencial. Volume baixo de propósito (sutil).
+// Efeitos sonoros das notificações em estilo 8-bit (v1.8), gerados por síntese (nenhum arquivo de som externo).
+// Imita os chips de som dos videogames antigos: onda de pulso (quadrada), onda triangular em degraus, volume em
+// 16 níveis atualizado 60 vezes por segundo e melodias curtas originais. Volume baixo de propósito (sutil).
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -11,8 +11,8 @@ public enum Sfx { Connect, Disconnect, Charging, Full, Unplug, Low, Hide, Show }
 public static class SoundFx
 {
     const int Rate = 44100;
-    /// <summary>Pico do som mais alto (0..1). 0.16 ≈ -16 dBFS: perceptível, mas discreto.</summary>
-    public const double MaxPeak = 0.16;
+    /// <summary>Pico do som mais alto (0..1). 0.10 = -20 dBFS: a onda quadrada soa mais forte que um sino no mesmo pico.</summary>
+    public const double MaxPeak = 0.10;
 
     static readonly Dictionary<Sfx, byte[]> cache = new Dictionary<Sfx, byte[]>();
     static readonly object sync = new object();
@@ -21,45 +21,78 @@ public static class SoundFx
     static DateTime lastAt = DateTime.MinValue;
     static Sfx lastKind;
 
+    /// <summary>Uma nota do "chip". Duty = largura do pulso (0.5, 0.25 ou 0.125); 0 = onda triangular.</summary>
     struct Note
     {
-        public double Start, Freq, Decay, Amp;
-        public Note(double start, double freq, double decay, double amp) { Start = start; Freq = freq; Decay = decay; Amp = amp; }
+        public double Start, Freq, FreqEnd, Len, Duty, Amp, VolEnd;
+        public Note(double start, double freq, double len, double duty, double amp, double volEnd, double freqEnd)
+        { Start = start; Freq = freq; Len = len; Duty = duty; Amp = amp; VolEnd = volEnd; FreqEnd = freqEnd; }
+        public Note(double start, double freq, double len, double duty, double amp, double volEnd)
+            : this(start, freq, len, duty, amp, volEnd, freq) { }
     }
 
     // Frequências (Hz) das notas usadas
-    const double A4 = 440.00, E5 = 659.25, A5 = 880.00, B5 = 987.77, C6 = 1046.50, D6 = 1174.66,
-                 E6 = 1318.51, G6 = 1567.98, A6 = 1760.00, C7 = 2093.00;
+    const double C4 = 261.63, G4 = 392.00, A4 = 440.00, B4 = 493.88, C5 = 523.25, D5 = 587.33, E5 = 659.25,
+                 G5 = 783.99, A5 = 880.00, C6 = 1046.50, D6 = 1174.66, E6 = 1318.51, G6 = 1567.98;
+
+    // Toca as notas em sequência rápida (passo fixo) e segura a última, que vai sumindo
+    static Note[] Run(double step, double hold, double duty, params double[] freqs)
+    {
+        var r = new Note[freqs.Length];
+        for (int i = 0; i < freqs.Length; i++)
+            r[i] = i < freqs.Length - 1 ? new Note(i * step, freqs[i], step, duty, 1, 0.8)
+                                        : new Note(i * step, freqs[i], hold, duty, 1, 0);
+        return r;
+    }
 
     static Note[] Design(Sfx k, out double gain)
     {
         gain = 1.0;
         switch (k)
         {
-            case Sfx.Connect:      // subindo: "plim-plim"
-                return new[] { new Note(0, E5, .13, 1), new Note(.085, B5, .26, 1) };
-            case Sfx.Disconnect:   // descendo (espelho do conectar)
+            case Sfx.Connect:      // arpejo subindo
+                return Run(.055, .20, .25, C5, E5, G5, C6);
+            case Sfx.Disconnect:   // o mesmo arpejo descendo
                 gain = 0.9;
-                return new[] { new Note(0, B5, .13, 1), new Note(.095, E5, .28, .9) };
-            case Sfx.Charging:     // arpejo rápido subindo (energia entrando)
-                gain = 0.85;
-                return new[] { new Note(0, C6, .10, .8), new Note(.06, E6, .10, .8), new Note(.12, G6, .22, .9) };
-            case Sfx.Full:         // acorde aberto, mais longo
+                return Run(.055, .20, .25, C6, G5, E5, C5);
+            case Sfx.Charging:     // "power-up": escada bem rápida subindo (energia entrando)
                 gain = 0.8;
-                return new[] { new Note(0, C6, .30, .6), new Note(.03, E6, .30, .55), new Note(.06, G6, .34, .55), new Note(.09, C7, .38, .45) };
+                return Run(.030, .14, .125, A4, C5, D5, E5, G5, A5, C6, D6, E6, G6);
+            case Sfx.Full:         // mini fanfarra, com o baixo triangular embaixo
+                gain = 1.0;
+                return new[]
+                {
+                    new Note(0,   G5, .08, .25, .6, .6),  new Note(.10, G5, .08, .25, .6, .6),
+                    new Note(.20, C6, .12, .25, .6, .6),  new Note(.34, G5, .08, .25, .6, .6),
+                    new Note(.44, E6, .42, .25, .6, 0),
+                    new Note(0,   C4, .18, 0, .5, .8),    new Note(.20, G4, .22, 0, .5, .8),
+                    new Note(.44, C5, .40, 0, .5, 0),
+                };
             case Sfx.Unplug:       // duas notas caindo, curtas
                 gain = 0.8;
-                return new[] { new Note(0, D6, .09, .7), new Note(.07, A5, .20, .8) };
-            case Sfx.Low:          // dois toques graves: alerta, mas sem susto
-                return new[] { new Note(0, A4, .11, 1), new Note(.22, A4, .18, 1) };
-            case Sfx.Hide:         // "tic" descendo
-                gain = 0.55;
-                return new[] { new Note(0, A6, .045, .5), new Note(.035, E6, .07, .45) };
-            case Sfx.Show:         // "tic" subindo
-                gain = 0.55;
-                return new[] { new Note(0, E6, .045, .45), new Note(.035, A6, .07, .5) };
+                return Run(.07, .16, .25, A5, D5);
+            case Sfx.Low:          // bipe duplo de "pouca vida": alerta, mas sem susto
+                gain = 0.7;
+                return new[] { new Note(0, B4, .10, .5, 1, .7), new Note(.18, B4, .16, .5, 1, 0) };
+            case Sfx.Hide:         // "blip" escorregando para baixo
+                gain = 0.4;
+                return new[] { new Note(0, 1200, .12, .5, 1, .3, 450) };
+            case Sfx.Show:         // "blip" escorregando para cima
+                gain = 0.4;
+                return new[] { new Note(0, 450, .12, .5, 1, .3, 1200) };
         }
         return new Note[0];
+    }
+
+    const int Over = 4;            // gera em 4x e tira a média: menos chiado nos agudos da onda quadrada
+    const double Frame = 1.0 / 60; // volume e altura mudam em passos, 60 por segundo, como nos consoles antigos
+
+    // Forma de onda do chip para uma fase de 0 a 1 (sem desvio do zero, para não dar "tum" no alto-falante)
+    static double Wave(double phase, double duty)
+    {
+        if (duty > 0) return (phase < duty ? 1 : -1) - (2 * duty - 1);
+        double tri = phase < 0.5 ? 4 * phase - 1 : 3 - 4 * phase;
+        return Math.Round((tri + 1) * 7.5) / 7.5 - 1;   // 16 degraus
     }
 
     /// <summary>Gera o som como um arquivo WAV (PCM 16 bits, mono, 44,1 kHz) em memória.</summary>
@@ -68,24 +101,29 @@ public static class SoundFx
         double gain;
         Note[] notes = Design(k, out gain);
         double len = 0;
-        foreach (Note n in notes) len = Math.Max(len, n.Start + n.Decay * 7);
-        len = Math.Min(len, 3.0);
-        int total = (int)(len * Rate);
+        foreach (Note n in notes) len = Math.Max(len, n.Start + n.Len);
+        int total = (int)((len + 0.02) * Rate); // 20 ms de silêncio no fim
         var buf = new double[total];
 
         foreach (Note n in notes)
         {
-            int start = (int)(n.Start * Rate);
-            for (int i = 0; start + i < total; i++)
+            int start = (int)(n.Start * Rate), count = (int)(n.Len * Rate);
+            double phase = 0;
+            for (int i = 0; i < count && start + i < total; i++)
             {
                 double t = (double)i / Rate;
-                double env = (1 - Math.Exp(-t / 0.004)) * Math.Exp(-t / n.Decay);
-                if (env < 1e-5 && t > 0.01) break;
-                double w = 2 * Math.PI * n.Freq * t;
-                double s = Math.Sin(w)
-                         + 0.25 * Math.Sin(2 * w) * Math.Exp(-t / (n.Decay * 0.5))
-                         + 0.08 * Math.Sin(3 * w) * Math.Exp(-t / (n.Decay * 0.3));
-                buf[start + i] += n.Amp * env * s;
+                double pos = Math.Min(1, Math.Floor(t / Frame) * Frame / n.Len);     // anda em passos de 1/60 s
+                double f = n.Freq * Math.Pow(n.FreqEnd / n.Freq, pos);
+                double vol = Math.Round(15 * (1 + (n.VolEnd - 1) * pos)) / 15;       // 16 níveis de volume
+                double edge = Math.Min(1, Math.Min(i, count - 1 - i) / (Rate * 0.002)); // 2 ms nas pontas: sem estalo
+                double s = 0;
+                for (int o = 0; o < Over; o++)
+                {
+                    s += Wave(phase, n.Duty);
+                    phase += f / (Rate * Over);
+                    if (phase >= 1) phase -= 1;
+                }
+                buf[start + i] += n.Amp * vol * edge * s / Over;
             }
         }
 
@@ -93,17 +131,7 @@ public static class SoundFx
         double peak = 1e-9;
         foreach (double v in buf) peak = Math.Max(peak, Math.Abs(v));
         double scale = MaxPeak * gain / peak;
-        // corta o silêncio do fim: onde o som já caiu abaixo de -30 dB do pico (com o volume já baixo, inaudível)
-        int end = total - 1;
-        while (end > 0 && Math.Abs(buf[end]) < peak * 0.03) end--;
-        total = Math.Min(total, end + Rate / 50);
-        // e suaviza os últimos 15 ms para não estalar
-        int fade = Math.Min(total, Rate * 15 / 1000);
-        for (int i = 0; i < total; i++)
-        {
-            buf[i] *= scale;
-            if (i >= total - fade) buf[i] *= (double)(total - i) / fade;
-        }
+        for (int i = 0; i < total; i++) buf[i] *= scale;
 
         using (var ms = new MemoryStream())
         using (var bw = new BinaryWriter(ms))

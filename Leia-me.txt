@@ -1,9 +1,9 @@
 ﻿===============================================================================
-                       GAMEPAD BATTERY OVERLAY  -  v1.7.1
+                       GAMEPAD BATTERY OVERLAY  -  v1.8
 ===============================================================================
 
   Autor .......: Rafael Gonçalez
-  Versão ......: 1.7.1  (15/11/2026)
+  Versão ......: 1.8  (14/12/2026)
   Sistema .....: Windows 10 / 11
   Controles ...: DualSense (PS5), DualShock 4 (PS4) e Xbox
                  Bluetooth (testado) e USB
@@ -204,17 +204,18 @@
     Cinza     Overlay oculto            você usou o atalho (ver seção 7)
     Azul      Overlay visível           você usou o atalho de novo
 
-  SONS: cada aviso tem um efeito sonoro curto e baixinho (menos de 1,3 s).
+  SONS: cada aviso tem um efeito sonoro curto e baixinho, em estilo 8-bit
+  (videogame antigo), com menos de 1 segundo.
   Os sons foram criados pelo próprio programa, por síntese: não há arquivos
   de som e nada foi copiado de outros programas.
-    Conectado ........... duas notas subindo
-    Desconectado ........ duas notas descendo
-    Carregando .......... três notas rápidas subindo
-    Carga completa ...... acorde que se abre
+    Conectado ........... quatro notas rápidas subindo
+    Desconectado ........ quatro notas rápidas descendo
+    Carregando .......... "power-up": escada bem rápida subindo
+    Carga completa ...... mini fanfarra
     Carregamento parado . duas notas curtas caindo
-    Bateria muito baixa . dois toques graves
-    Overlay oculto ...... "tic" descendo
-    Overlay visível ..... "tic" subindo
+    Bateria muito baixa . bipe duplo de "pouca vida"
+    Overlay oculto ...... "blip" descendo
+    Overlay visível ..... "blip" subindo
   Para desligar: menu da bandeja > Notificações > "Sons das notificações".
   O volume segue o Mixer de Volume do Windows (o programa aparece lá).
 
@@ -273,7 +274,8 @@
   - Mostrar overlay
       Liga/desliga o overlay (o mesmo que o atalho do controle). Os avisos
       continuam aparecendo com o overlay oculto, inclusive o de "Carga
-      completa".
+      completa". A escolha fica salva: se você fechar o programa (ou o PC)
+      com o overlay oculto, ele abre oculto da próxima vez.
 
   OVERLAY
   - Só mostrar com bateria baixa (≤20%)
@@ -294,7 +296,7 @@
   - Mostrar notificações (conexão, carga, bateria baixa)
       Liga/desliga todos os avisos automáticos (seção 6).
   - Sons das notificações
-      Liga/desliga os efeitos sonoros dos avisos. Ao ligar, toca um "tic"
+      Liga/desliga os efeitos sonoros dos avisos. Ao ligar, toca um "blip"
       de amostra.
   - Aviso ao iniciar com o Windows
       Quando o programa abre junto com o Windows, mostra "Gamepad Battery
@@ -352,7 +354,7 @@
   - Sair
       Fecha o programa.
 
-  As escolhas ficam salvas e voltam na próxima vez que o programa abrir.
+  Todas as escolhas ficam salvas e voltam na próxima vez que o programa abrir.
 
 -------------------------------------------------------------------------------
  9. FERRAMENTA DE TESTE  (tools\testar-bateria.ps1)
@@ -386,7 +388,7 @@
       Use -IntervaloSeg 30 para gravar a cada 30 segundos, por exemplo.
 
 -------------------------------------------------------------------------------
- 10. LIMITAÇÕES CONHECIDAS (versão 1.7.1)
+ 10. LIMITAÇÕES CONHECIDAS (versão 1.8)
 -------------------------------------------------------------------------------
 
   - Xbox: no cabo USB não há leitura de bateria ("USB mode"). No Bluetooth
@@ -486,6 +488,10 @@
  15. HISTÓRICO DE VERSÕES
 -------------------------------------------------------------------------------
 
+  v1.8   - Sons das notificações novos, em estilo 8-bit.
+         - Corrigido: "Mostrar overlay" agora fica salvo. Antes o overlay
+           voltava visível toda vez que o programa abria.
+
   v1.7.1 - Corrigido: "Iniciar com o Windows" agora se conserta sozinho se
            a inicialização sumir ou o .exe mudar de pasta, e avisa na tela
            quando abre com o Windows (opção "Aviso ao iniciar com o
@@ -548,7 +554,7 @@
           ícone na bandeja e ferramenta de teste.
 
 ===============================================================================
-  Gamepad Battery Overlay v1.7.1  —  © 2026 Rafael Gonçalez
+  Gamepad Battery Overlay v1.8  —  © 2026 Rafael Gonçalez
   Gratuito. Venda proibida (licença PolyForm Noncommercial 1.0.0).
   Feito com vibe-coding.
   "PlayStation", "DualSense" e "DualShock" são marcas da Sony Interactive

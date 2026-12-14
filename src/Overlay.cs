@@ -14,7 +14,7 @@ using Microsoft.Win32.SafeHandles;
 
 public class OverlayForm : Form
 {
-    const string RegKey = @"Software\GamepadBatteryOverlay";   // até a v1.5: Software\DualSenseOverlay (migrado, ver Settings.cs)
+    static string RegKey = @"Software\GamepadBatteryOverlay";   // até a v1.5: Software\DualSenseOverlay (migrado, ver Settings.cs)
     const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
     const string RunName = "GamepadBatteryOverlay";
     const int LineH = 32, OverlayW = 128;
@@ -49,6 +49,7 @@ public class OverlayForm : Form
     // ---- opções ----
     string corner;
     bool onlyLow, notify, forceLow, userHidden, allowShow, sounds;
+    static bool tempVisibility; // --overlay-visivel e modos de teste: começa visível e não salva o mostrar/ocultar
     static bool mute;          // --mudo: sem som (usado pela suíte de testes)
     ToolStripMenuItem miSounds;
     volatile bool btnToggle;
@@ -83,6 +84,7 @@ public class OverlayForm : Form
         {
             corner = (string)k.GetValue("Corner", "TR");
             onlyLow = (int)k.GetValue("OnlyLow", 0) == 1;
+            userHidden = !tempVisibility && (int)k.GetValue("OverlayHidden", 0) == 1; // "Mostrar overlay" desmarcado na última vez (v1.8)
             notify = (int)k.GetValue("Notify", 1) == 1;
             sounds = (int)k.GetValue("Sounds", 1) == 1;
             startupNotice = (int)k.GetValue("StartupNotice", 1) == 1;
@@ -585,12 +587,19 @@ public class OverlayForm : Form
         if (sounds && !mute) SoundFx.Play(k);
     }
 
+    // Mostrar/ocultar o overlay (menu e atalho do controle). A escolha fica salva para a próxima vez que abrir (v1.8).
+    void ToggleOverlay()
+    {
+        userHidden = !userHidden;
+        miShow.Checked = !userHidden;
+        if (!tempVisibility) Save("OverlayHidden", userHidden ? 1 : 0);
+        UpdateVisuals();
+    }
+
     void ToggleByButton()
     {
         if (!btnToggle) return;
-        userHidden = !userHidden;
-        miShow.Checked = !userHidden;
-        UpdateVisuals();
+        ToggleOverlay();
         PlaySfx(userHidden ? Sfx.Hide : Sfx.Show);
         if (userHidden)
             Card("", AccentGray, Lang.T("Overlay oculto", "Overlay hidden"), Lang.T("Mute (PS5) ou L3+R3 (PS4/Xbox) mostra de novo", "Mute (PS5) or L3+R3 (PS4/Xbox) shows it again"), -1, false, "toggle");
@@ -744,7 +753,7 @@ public class OverlayForm : Form
         //   Idioma / Language ▸
         //   Iniciar com o Windows
         //   Sair
-        miShow = new ToolStripMenuItem(Lang.T("Mostrar overlay", "Show overlay"), null, (s, e) => { userHidden = !userHidden; miShow.Checked = !userHidden; UpdateVisuals(); }) { Checked = !userHidden };
+        miShow = new ToolStripMenuItem(Lang.T("Mostrar overlay", "Show overlay"), null, (s, e) => ToggleOverlay()) { Checked = !userHidden };
         menu.Items.Add(miShow);
 
         // ---- Overlay ----
@@ -1080,6 +1089,11 @@ public class OverlayForm : Form
         simulateLow = Array.IndexOf(args, "--teste-bateria-baixa") >= 0;
         mute = Array.IndexOf(args, "--mudo") >= 0;
         fakeXboxUsb = Array.IndexOf(args, "--teste-xbox-usb") >= 0;
+        tempVisibility = simulateLow || Array.IndexOf(args, "--overlay-visivel") >= 0
+            || Array.IndexOf(args, "--teste-carga-completa") >= 0 || Array.IndexOf(args, "--teste-rajada") >= 0;
+        int ci = Array.IndexOf(args, "--config");    // --config <nome>: outra chave de configurações (suíte de testes)
+        bool testConfig = ci >= 0 && ci + 1 < args.Length;
+        if (testConfig) RegKey = @"Software\" + args[ci + 1];
         int ri = Array.IndexOf(args, "--rtss-mapa");  // --rtss-mapa <nome>: RivaTuner simulado (suíte de testes)
         if (ri >= 0 && ri + 1 < args.Length) rtssMappingOverride = args[ri + 1];
         int rm = Array.IndexOf(args, "--rtss-modo");  // --rtss-modo desligado|tela-cheia|sempre (não salva)
@@ -1100,7 +1114,7 @@ public class OverlayForm : Form
             if (!created) return;
             CloseOldVersion();
             // nome novo na v1.6: traz as configurações e o "Iniciar com o Windows" do nome antigo
-            SettingsMigration.CopyKey(SettingsMigration.OldRegKey, RegKey);
+            if (!testConfig) SettingsMigration.CopyKey(SettingsMigration.OldRegKey, RegKey);
             SettingsMigration.MoveRunEntry(RunKey, SettingsMigration.OldRunName, RunName, Application.ExecutablePath);
             // Iniciar com o Windows: se o usuário quer, garante que a entrada existe e aponta para este .exe (v1.7.1)
             bool hasArg = Array.IndexOf(args, StartupEntry.AutoArg) >= 0;
@@ -1126,6 +1140,15 @@ public class OverlayForm : Form
                 var tc = new System.Windows.Forms.Timer { Interval = 1500 };
                 tc.Tick += (s, e) => { tc.Dispose(); form.SimulateFullCharge(); };
                 tc.Start();
+            }
+            // --teste-ocultar menu|atalho: 1,5 s depois de abrir, clica em "Mostrar overlay" ou aperta o atalho (uma vez)
+            int oi = Array.IndexOf(args, "--teste-ocultar");
+            if (oi >= 0 && oi + 1 < args.Length)
+            {
+                bool byMenu = args[oi + 1] == "menu";
+                var to = new System.Windows.Forms.Timer { Interval = 1500 };
+                to.Tick += (s, e) => { to.Dispose(); if (byMenu) form.miShow.PerformClick(); else form.ToggleByButton(); };
+                to.Start();
             }
             if (Array.IndexOf(args, "--teste-rajada") >= 0)
             {

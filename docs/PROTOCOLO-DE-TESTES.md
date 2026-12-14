@@ -47,6 +47,7 @@ Para os testes de hardware, **deixe os controles ligados e parados**. Sem contro
 | S2 | Reconhece "aberto com o Windows" pela marca `--inicio-windows` **ou** por abrir até 3 min depois da área de trabalho (ou 5 min depois de o PC ligar); aberto à mão depois disso não conta | casos fixos |
 | G1 | Nome novo: as configurações e o "Iniciar com o Windows" migram do nome antigo, mantendo o tipo dos valores, uma vez só e sem sobrescrever | chaves de teste no registro |
 | U7 | Os 8 efeitos sonoros: WAV válido (cabeçalho bate com o conteúdo), de 0,1 a 1,5 s, pico entre -30 e -15 dBFS e sem estalo no fim | sons gerados |
+| U9 | Sons em estilo 8-bit: ondas em degraus, centradas no zero, os 8 diferentes; conectar/mostrar sobem e desconectar/ocultar descem | sons gerados |
 | H1 | Para cada controle conectado: MAC lido (12 dígitos hex) | controle real |
 | H2 | ≥ 90% dos relatórios completos e com CRC válido | 300 pacotes |
 | H3 | Relógio interno do controle avançando (dados novos, não repetidos) | 300 pacotes |
@@ -71,6 +72,8 @@ Para os testes de hardware, **deixe os controles ligados e parados**. Sem contro
 | A13 | Notificações em inglês rodam sem sobrepor, e o `--idioma` **não** grava no registro | `--demo --idioma en` |
 | A11 | Xbox no cabo simulado: o overlay ganha **uma linha a mais** ("USB mode") | `--teste-xbox-usb` |
 | A12 | Xbox no cabo simulado **não** entra no alerta obrigatório: altura igual à do A9 | `--teste-xbox-usb --teste-bateria-baixa` |
+| A18 | **"Mostrar overlay" fica salvo**: ocultar e mostrar, pelo menu e pelo atalho, continua igual depois de fechar (à força) e abrir | `--config`, `--teste-ocultar` |
+| A19 | Com todas as opções da bandeja diferentes do padrão, fechar e abrir duas vezes não muda nenhuma, e o overlay abre no canto salvo | `--config` |
 | D1 | A mesma versão no Leia-me, no README, no CHANGELOG e no modelo de issue | texto dos arquivos |
 | D2 | Arquivos obrigatórios do repositório presentes | arquivos |
 
@@ -87,6 +90,9 @@ Só servem para testes, não para uso normal:
 - `--inicio-windows` é a marca que a entrada de inicialização passa (o programa se considera aberto pelo Windows).
 - `--rtss-mapa <nome>` usa outra memória compartilhada no lugar da do RivaTuner (RivaTuner simulado).
 - `--teste-xbox-usb` finge um controle Xbox ligado no cabo (linha "USB mode").
+- `--config <nome>` usa `HKCU\Software\<nome>` no lugar das configurações de verdade.
+- `--overlay-visivel` começa com o overlay visível e não salva o mostrar/ocultar. Os testes de janela usam, para não dependerem da escolha do usuário. Os modos `--teste-rajada`, `--teste-bateria-baixa` e `--teste-carga-completa` também não salvam.
+- `--teste-ocultar menu|atalho` clica em "Mostrar overlay" ou aperta o atalho uma vez, 1,5 s depois de abrir.
 - `--mudo` não toca nenhum som.
 - `--exportar-sons <pasta>` salva os efeitos sonoros como .wav e sai.
 
@@ -115,8 +121,8 @@ Rode os itens que tenham relação com o que foi alterado. Antes de publicar uma
 | M15 | Bandeja: **Iniciar com o Windows** marcado e reiniciar o PC (sem controle ligado) | Uns segundos depois de entrar no Windows aparece o aviso **"Gamepad Battery Overlay ativo"**, e o ícone está na bandeja. Em `%LOCALAPPDATA%\GamepadBatteryOverlay\inicializacoes.log` a última linha diz "aberto pelo Windows". ✅ v1.7.1: reiniciado sem controle, o aviso apareceu e o registro anotou "aberto pelo Windows" |
 | M16 | Comparar a bateria com o DSX ou a Steam | Mesmo nível (o DSX mostra o limite de baixo da faixa e o overlay mostra o meio, ex.: 60% × 65%) |
 | M17 | Rodar um jogo em janela sem bordas **e** em tela cheia exclusiva | O overlay e as notificações aparecem por cima do jogo e o jogo não perde o foco. ✅ v1.2: em tela cheia exclusiva, overlay visível no Resident Evil 4 Remake (DX12) e no Resident Evil Revelations (DX9) |
-| M18 | Bandeja: **Testar notificações**, ouvindo | Cada aviso tem seu som, curto e baixinho, sem estalos |
-| M19 | Bandeja: desligar **Sons das notificações** e usar o atalho | Os avisos aparecem **sem som**. Ao religar, toca um "tic" de amostra |
+| M18 | Bandeja: **Testar notificações**, ouvindo | Cada aviso tem seu som 8-bit, curto e baixinho, sem estalos |
+| M19 | Bandeja: desligar **Sons das notificações** e usar o atalho | Os avisos aparecem **sem som**. Ao religar, toca um "blip" de amostra |
 | M20 | Abaixar o volume do programa no Mixer de Volume do Windows | O volume dos sons acompanha |
 | M21 | Tirar do cabo um controle com carga completa | Mostra **100%** (escala corrigida). Bandeja > Escala da bateria > antiga: passa a mostrar 85% **na hora**. Voltar para a corrigida: 100% de novo |
 | M22 | Ligar o Xbox pelo Bluetooth | "Xbox Series conectado · via Bluetooth" e a linha `XBOX` com a bateria. Comparar com Configurações > Bluetooth e dispositivos: diferença de no máximo 1 a 2% |
@@ -133,6 +139,7 @@ Rode os itens que tenham relação com o que foi alterado. Antes de publicar uma
 | M33 | RivaTuner aberto, jogo DX9/DX11 com "Desabilitar otimizações de tela inteira" marcado (ex.: RE Revelations), em tela cheia exclusiva | A linha `PS5 75%` (cores do nível) aparece **dentro do jogo**; desligar e ligar um controle mostra o aviso no jogo por ~5 s; o atalho (Mute / L3+R3) esconde e mostra. Sair do jogo: o overlay normal volta. Fechar o programa: o texto some do RivaTuner. Bandeja > RivaTuner > Desligado: nada aparece no jogo. ✅ v1.7: *Resident Evil Revelations* (DX9), otimizações desligadas, controle Xbox: bateria e avisos aparecem no jogo |
 | M34 | RivaTuner aberto, jogo em tela cheia com as otimizações de tela inteira **ligadas** (ex.: RE Revelations sem marcar a opção) e um jogo DX12 (ex.: RE4 Remake) | Aparece o **overlay normal** (janela), não o texto do RivaTuner. ✅ v1.7.1: *RE Revelations* (DX9) com as otimizações ligadas mostrou o overlay normal; desligadas, o RivaTuner |
 | M35 | Abrir o menu da bandeja e passar por todos os grupos (Overlay, Notificações, Controle, RivaTuner, Idioma), em português e em inglês | Tudo no lugar, sem texto cortado; desmarcar "Aviso ao iniciar com o Windows" e reiniciar o PC: o programa abre sem o aviso |
+| M36 | Bandeja: desmarcar **Mostrar overlay**, Sair e abrir o programa de novo (e, se quiser, reiniciar o PC) | O overlay continua oculto e o item continua desmarcado. Marcar, sair e abrir: volta visível |
 
 ---
 
@@ -154,6 +161,8 @@ Rode os itens que tenham relação com o que foi alterado. Antes de publicar uma
 | 13 | 1.7.1 (dev) | O A12 falhava às vezes: olhava a altura num instante só e o DualSense no Bluetooth pode demorar alguns segundos para mandar a 1ª leitura depois que o programa anterior foi fechado (achado pela suíte) | A12 agora espera até 9 s e confere de novo 2 s depois |
 | 14 | 1.7 | "Iniciar com o Windows" parecia não funcionar: numa inicialização o programa abriu mas ficou invisível (sem controle, só no ícone da bandeja); em outras a entrada de inicialização tinha sumido (relatado pelo usuário, confirmado nos eventos 9705-9708 do Shell-Core) | S1, A16, M15 |
 | 15 | 1.7.1 (dev) | O aviso de "aberto com o Windows" não apareceu no boot: a entrada chegou sem a marca `--inicio-windows` (algo a reescreveu) e a gravação do registro de inicializações falhou calada (achado no teste real do usuário) | S2, M15 |
+| 16 | 1.7.1 | **"Mostrar overlay" não ficava salvo**: era a única opção da bandeja guardada só na memória, e o overlay voltava visível a cada abertura (relatado pelo usuário) | A18, A19, M36 |
+| 17 | 1.8 (dev) | O teste A16 olhava só até 7 s, mas o aviso de "ativo" sai aos 8 s: com um controle ligado, passava por causa do aviso de "conectado"; sem controle, falhava (achado pela suíte) | A16 agora olha aos 10 s |
 | 8 | 1.2 (dev) | O WAV gerado gravava **todas** as amostras, mesmo depois do corte do silêncio: o cabeçalho dizia um tamanho e o arquivo tinha outro (WAV malformado e sons com 2 a 3 s) | U7 |
 
 ### Como adicionar um bug novo

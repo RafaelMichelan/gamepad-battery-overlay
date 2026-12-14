@@ -2,7 +2,7 @@
 
 # Gamepad Battery Overlay
 
-![versão](https://img.shields.io/badge/vers%C3%A3o-1.7.1-blue)
+![versão](https://img.shields.io/badge/vers%C3%A3o-1.8-blue)
 ![plataforma](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6)
 ![licença](https://img.shields.io/badge/licen%C3%A7a-PolyForm%20Noncommercial-green)
 ![preço](https://img.shields.io/badge/pre%C3%A7o-gr%C3%A1tis-brightgreen)
@@ -13,7 +13,7 @@
 
 Overlay e notificações de bateria dos controles **DualSense (PS5)**, **DualShock 4 (PS4)** e **Xbox** para Windows, **sem programas de terceiros**: não usa DS4Windows, DSX nem Steam, e não precisa de instalação. A bateria é lida direto do controle com as APIs que já vêm no Windows.
 
-**Autor:** Rafael Gonçalez · **Versão:** 1.7.1
+**Autor:** Rafael Gonçalez · **Versão:** 1.8
 
 > 🆓 **Programa 100% gratuito. A venda é proibida.** O único lugar oficial para baixar é este GitHub. Se alguém te cobrou por ele, você foi enganado. A licença ([PolyForm Noncommercial 1.0.0](LICENSE)) permite usar, copiar, modificar e compartilhar de graça, mas proíbe vender ou usar comercialmente.
 >
@@ -43,7 +43,7 @@ Overlay e notificações de bateria dos controles **DualSense (PS5)**, **DualSho
 - **Overlay da bateria**: uma linha por controle (`PS5 65%`, `PS4 45%`), sempre por cima das outras janelas, com o clique passando através dele. Não aparece no Alt+Tab e não rouba o foco. A cor muda com o nível (verde, amarelo, vermelho; azul com raio quando está carregando).
 - **Alerta obrigatório abaixo de 10%**: o controle com bateria crítica aparece na tela mesmo com o overlay oculto, junto com o aviso "Bateria muito baixa". Pode ser desligado na bandeja.
 - **Notificações animadas e empilháveis** quando um controle **conecta**, **desconecta**, **começa a carregar**, **termina de carregar**, **o cabo é retirado** ou **a bateria fica crítica**.
-- **Efeitos sonoros sutis** em cada notificação, **sintetizados pelo próprio programa** (sem arquivos de som e sem material de terceiros), e que podem ser desligados na bandeja.
+- **Efeitos sonoros em estilo 8-bit**, discretos, em cada notificação, **sintetizados pelo próprio programa** (sem arquivos de som e sem material de terceiros), e que podem ser desligados na bandeja.
 - **Detecção instantânea** de conexão e desconexão, usando o aviso de dispositivo do próprio Windows (`WM_DEVICECHANGE`).
 - **Controles Xbox**: no Bluetooth, a bateria vem da mesma informação que as Configurações do Windows mostram (lida a cada 30 s). No cabo USB o Windows não informa a bateria, então a linha mostra **"USB mode"** no lugar do ícone e da %.
 - **Regra para qualquer controle:** com informação de bateria mostra ícone e %; sem informação mostra o texto e **nunca** dispara o alerta de bateria baixa.
@@ -97,7 +97,7 @@ São cerca de 40 testes: compilação sem avisos, lógica de decodificação, co
 │   ├── TrayIcon.cs       ícone da bandeja (controle + barra de bateria, pixel a pixel)
 │   ├── Rtss.cs           integração com o RivaTuner (texto dentro do jogo) e detecção de tela cheia exclusiva
 │   ├── Settings.cs       migração das configurações do nome antigo
-│   ├── Sounds.cs         efeitos sonoros sintetizados (notas tipo sino, WAV em memória)
+│   ├── Sounds.cs         efeitos sonoros 8-bit sintetizados (onda de pulso e triangular, WAV em memória)
 │   └── AssemblyInfo.cs   versão e autoria
 ├── tools/
 │   ├── testar-bateria.ps1  diagnóstico: Verificar / AoVivo / Log
@@ -137,7 +137,7 @@ São cerca de 40 testes: compilação sem avisos, lógica de decodificação, co
 - **Xbox (USB):** encontrado pelo XInput (`XInputGetCapabilitiesEx`, com VID/PID) quando o tipo de bateria é "com fio". O Xbox 360 virtual do ViGEm (PID `028E`) é ignorado.
 - O programa **só lê** os controles, com acesso compartilhado. Ele não manda comandos de LED, vibração ou gatilhos.
 
-## Limitações conhecidas (v1.7.1)
+## Limitações conhecidas (v1.8)
 
 - DualSense Edge, DS4 de 2ª geração, Xbox One S e Elite 2 estão implementados, mas ainda não foram testados.
 - **Xbox:** no cabo não há leitura de bateria ("USB mode"); no Bluetooth não há aviso de carregando/carga completa. Um Xbox 360 com fio de verdade usa o mesmo PID do virtual (`028E`) e fica de fora.

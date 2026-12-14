@@ -1,9 +1,9 @@
 ﻿===============================================================================
-                       GAMEPAD BATTERY OVERLAY  -  v1.7.1
+                       GAMEPAD BATTERY OVERLAY  -  v1.8
 ===============================================================================
 
   Author ......: Rafael Gonçalez
-  Version .....: 1.7.1  (2026-11-15)
+  Version .....: 1.8  (2026-12-14)
   System ......: Windows 10 / 11
   Controllers .: DualSense (PS5), DualShock 4 (PS4) and Xbox
                  Bluetooth (tested) and USB
@@ -209,17 +209,18 @@
     Gray    Overlay hidden             you used the shortcut (section 7)
     Blue    Overlay visible            you used the shortcut again
 
-  SOUNDS: each notification has a short, quiet sound effect (under 1.3 s).
+  SOUNDS: each notification has a short, quiet 8-bit style sound effect
+  (like old video games), under 1 second long.
   The sounds were created by the program itself, by synthesis: there are no
   sound files and nothing was copied from other programs.
-    Connected ........... two rising notes
-    Disconnected ........ two falling notes
-    Charging ............ three quick rising notes
-    Fully charged ....... an opening chord
+    Connected ........... four quick rising notes
+    Disconnected ........ four quick falling notes
+    Charging ............ "power-up": a very fast rising run
+    Fully charged ....... a mini fanfare
     Charging stopped .... two short falling notes
-    Battery very low .... two low tones
-    Overlay hidden ...... falling "tick"
-    Overlay visible ..... rising "tick"
+    Battery very low .... a double "low health" beep
+    Overlay hidden ...... falling "blip"
+    Overlay visible ..... rising "blip"
   To turn them off: tray menu > Notifications > "Notification sounds".
   The volume follows the Windows Volume Mixer (the program shows up there).
 
@@ -278,7 +279,8 @@
   - Show overlay
       Turns the overlay on/off (same as the controller shortcut).
       Notifications keep showing while the overlay is hidden, including
-      "Fully charged".
+      "Fully charged". The choice is saved: if you close the program (or the
+      PC) with the overlay hidden, it opens hidden next time.
 
   OVERLAY
   - Only show when battery is low (≤20%)
@@ -301,7 +303,7 @@
       Turns all automatic notifications on/off (section 6).
   - Notification sounds
       Turns the notification sound effects on/off. When turned on, it plays
-      a sample "tick".
+      a sample "blip".
   - Notice when starting with Windows
       When the program opens with Windows, it shows "Gamepad Battery Overlay
       is running" about 8 seconds after the desktop appears (with no
@@ -353,7 +355,7 @@
   - Exit
       Closes the program.
 
-  Your choices are saved and come back the next time the program opens.
+  All your choices are saved and come back the next time the program opens.
 
 -------------------------------------------------------------------------------
  9. LANGUAGE
@@ -407,7 +409,7 @@
       example.
 
 -------------------------------------------------------------------------------
- 11. KNOWN LIMITATIONS (version 1.7.1)
+ 11. KNOWN LIMITATIONS (version 1.8)
 -------------------------------------------------------------------------------
 
   - Xbox: there's no battery reading on a USB cable ("USB mode"). On
@@ -509,6 +511,10 @@
  16. VERSION HISTORY
 -------------------------------------------------------------------------------
 
+  v1.8   - New 8-bit style notification sounds.
+         - Fixed: "Show overlay" is now saved. Before, the overlay came back
+           visible every time the program opened.
+
   v1.7.1 - Fixed: "Start with Windows" now repairs itself if the startup
            entry disappears or the .exe is moved, and shows a notification
            when it opens with Windows ("Notice when starting with Windows"
@@ -569,7 +575,7 @@
           tray icon and test tool.
 
 ===============================================================================
-  Gamepad Battery Overlay v1.7.1  —  © 2026 Rafael Gonçalez
+  Gamepad Battery Overlay v1.8  —  © 2026 Rafael Gonçalez
   Free. Selling it is prohibited (PolyForm Noncommercial 1.0.0 license).
   Made with vibe-coding.
   "PlayStation", "DualSense" and "DualShock" are trademarks of Sony

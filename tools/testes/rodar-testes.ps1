@@ -418,6 +418,27 @@ Check 'U7' 'Efeitos sonoros: WAV válido, curto e com volume discreto' {
     $true
 }
 
+Check 'U9' 'Efeitos sonoros em estilo 8-bit: ondas em degraus, todos diferentes, "ocultar" desce e "mostrar" sobe' {
+    $vistos = @{}
+    foreach ($k in [Enum]::GetValues([Sfx])) {
+        $b = [SoundFx]::Wav($k)
+        $h = [BitConverter]::ToString([Security.Cryptography.SHA1]::Create().ComputeHash($b))
+        if ($vistos[$h]) { return "$k é igual a $($vistos[$h])" }; $vistos[$h] = $k
+        # onda quadrada/em degraus: boa parte das amostras repete a anterior (45% na fanfarra, que soma duas vozes; 80%+ nos outros). Os sons antigos, tipo sino, davam 0 a 1%.
+        $iguais = 0; $n = 0; $ant = 0; $soma = 0.0
+        for ($i = 44; $i -lt $b.Length; $i += 2) { $v = [int][BitConverter]::ToInt16($b, $i); if ($v -ne 0) { $n++; $soma += $v; if ($v -eq $ant) { $iguais++ } }; $ant = $v }
+        if ($iguais / $n -lt 0.3) { return ("{0}: só {1:P0} de amostras em degrau (esperado >= 30%): não parece 8-bit" -f $k, ($iguais / $n)) }
+        if ([Math]::Abs($soma / $n) -gt 200) { return "${k}: onda fora do centro (média $([int]($soma / $n)))" }
+    }
+    # cruzamentos por zero na 1ª e na 2ª metade: mais cruzamentos = mais agudo
+    foreach ($par in @(@([Sfx]::Hide, -1), @([Sfx]::Show, 1), @([Sfx]::Disconnect, -1), @([Sfx]::Connect, 1))) {
+        $b = [SoundFx]::Wav($par[0]); $tot = ($b.Length - 44) / 2 - 882; $z = @(0, 0); $ant = 0
+        for ($i = 0; $i -lt $tot; $i++) { $v = [int][BitConverter]::ToInt16($b, 44 + 2 * $i); if ($v -ne 0) { if ($ant * $v -lt 0) { $z[[int]($i -ge $tot / 2)]++ }; $ant = [Math]::Sign($v) } }
+        if (($z[1] - $z[0]) * $par[1] -le 0) { return "$($par[0]): deveria $(if ($par[1] -gt 0) { 'subir' } else { 'descer' }) ($($z[0]) -> $($z[1]))" }
+    }
+    $true
+}
+
 # ---------------------------------------------------------------------------------------------
 Secao "3. Hardware (controles conectados agora — deixe-os parados)"
 # ---------------------------------------------------------------------------------------------
@@ -513,6 +534,9 @@ function Start-App([string[]]$a) {
     Stop-App
     $a = @($a | Where-Object { $_ })
     if ($a -notcontains '--rtss-modo') { $a += @('--rtss-modo', 'desligado') }
+    # e com o overlay visível, mesmo que o usuário tenha deixado oculto (a escolha dele não é alterada).
+    # Com --config, a escolha salva na configuração de teste é justamente o que está sendo testado (A18, A19).
+    if ($a -notcontains '--config') { $a += '--overlay-visivel' }
     Start-Process $exe -ArgumentList (@('--mudo') + $a) -PassThru
 }
 function Wins($p) {
@@ -659,8 +683,12 @@ else {
         $log = Join-Path $env:LOCALAPPDATA 'GamepadBatteryOverlay\inicializacoes.log'
         $antes = if (Test-Path $log) { @(Get-Content $log).Count } else { 0 }
         $px = Start-App @('--inicio-windows')
-        $r = Watch-Overlap $px 7; if ($r -is [string]) { return $r }
-        if ($notifyOn -and $r.MaxToasts -lt 1) { return "o aviso de que o programa abriu com o Windows não apareceu" }
+        # o aviso sai 8 s depois de abrir e fica uns 4 s. Aos 10 s, os avisos de "conectado" (logo ao abrir) já saíram:
+        # o cartão na tela só pode ser o de "ativo" (bug do teste corrigido na v1.8: olhava só até 7 s)
+        $r = Watch-Overlap $px 9; if ($r -is [string]) { return $r }
+        Start-Sleep -Milliseconds 1000
+        $startNotice = (Get-ItemProperty 'HKCU:\Software\GamepadBatteryOverlay' -ErrorAction SilentlyContinue).StartupNotice -ne 0
+        if ($notifyOn -and $startNotice -and -not @(Wins $px | Where-Object Kind -eq 'toast').Count) { return "o aviso de que o programa abriu com o Windows não apareceu" }
         $ult = @(Get-Content $log) | Select-Object -Last 1
         if ($ult -notmatch 'aberto pelo Windows') { return "registro de inicializações não anotou: '$ult'" }
         $true
@@ -716,6 +744,56 @@ else {
         $true
     }
     Stop-App
+
+    # Configuração de teste separada: as opções de verdade do usuário não são tocadas
+    $cfg = 'GBO_TesteConfig'; $hkCfg = "HKCU:\Software\$cfg"
+    Check 'A18' '"Mostrar overlay" fica salvo: fechar e abrir mantém oculto/visível, pelo menu e pelo atalho (bug corrigido v1.8)' {
+        Remove-Item $hkCfg -Recurse -Force -ErrorAction SilentlyContinue
+        try {
+            New-Item $hkCfg -Force | Out-Null
+            # o Xbox simulado garante uma linha no overlay mesmo sem controle; ForceLow=0: bateria baixa de verdade não força
+            Set-ItemProperty $hkCfg -Name ForceLow -Value 0 -Type DWord
+            Set-ItemProperty $hkCfg -Name StartWithWindows -Value 0 -Type DWord
+            foreach ($como in 'menu', 'atalho') {
+                $px = Start-App @('--config', $cfg, '--teste-xbox-usb', '--teste-ocultar', $como)
+                Start-Sleep -Milliseconds 3500
+                if ((Get-ItemProperty $hkCfg).OverlayHidden -ne 1) { return "ocultar pelo $como não salvou" }
+                $px = Start-App @('--config', $cfg, '--teste-xbox-usb')
+                if (Wait-Overlay $px 4000) { return "ocultado pelo $como, mas voltou visível ao abrir de novo" }
+                if ($px.HasExited) { return "o programa fechou sozinho" }
+                $px = Start-App @('--config', $cfg, '--teste-xbox-usb', '--teste-ocultar', $como)
+                Start-Sleep -Milliseconds 3500
+                if ((Get-ItemProperty $hkCfg).OverlayHidden -ne 0) { return "mostrar de novo pelo $como não salvou" }
+                $px = Start-App @('--config', $cfg, '--teste-xbox-usb')
+                if (-not (Wait-Overlay $px 6000)) { return "mostrado pelo $como, mas não apareceu ao abrir de novo" }
+            }
+            $true
+        }
+        finally { Stop-App; Remove-Item $hkCfg -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+
+    Check 'A19' 'Opções da bandeja não voltam ao padrão ao fechar e abrir' {
+        Remove-Item $hkCfg -Recurse -Force -ErrorAction SilentlyContinue
+        try {
+            New-Item $hkCfg -Force | Out-Null
+            # tudo diferente do padrão
+            $op = [ordered]@{ OverlayHidden = 0; OnlyLow = 1; ForceLow = 0; Notify = 0; Sounds = 0; StartupNotice = 0; MuteToggle = 0; BatteryScale = 1; Rtss = 2; StartWithWindows = 0 }
+            foreach ($n in $op.Keys) { Set-ItemProperty $hkCfg -Name $n -Value $op[$n] -Type DWord }
+            Set-ItemProperty $hkCfg -Name Corner -Value 'BL'; Set-ItemProperty $hkCfg -Name Language -Value 'en'
+            foreach ($vez in 1, 2) { $px = Start-App @('--config', $cfg); Start-Sleep -Milliseconds 2000; if ($px.HasExited) { return "o programa fechou sozinho" } }
+            Stop-App
+            $k = Get-ItemProperty $hkCfg
+            foreach ($n in $op.Keys) { if ($k.$n -ne $op[$n]) { return "$n voltou para $($k.$n) (estava $($op[$n]))" } }
+            if ($k.Corner -ne 'BL' -or $k.Language -ne 'en') { return "posição/idioma mudaram: $($k.Corner)/$($k.Language)" }
+            # e a posição salva é usada de verdade
+            Set-ItemProperty $hkCfg -Name OnlyLow -Value 0 -Type DWord
+            $px = Start-App @('--config', $cfg, '--teste-xbox-usb'); $o = Wait-Overlay $px 6000
+            if (-not $o) { return "overlay não apareceu" }
+            if ([Math]::Abs($o.X - ($wa.Left + 12)) -gt 1 -or [Math]::Abs($o.Y + $o.Ht + 12 - $wa.Bottom) -gt 1) { return "não abriu no canto salvo (inferior esquerdo): ($($o.X),$($o.Y))" }
+            $true
+        }
+        finally { Stop-App; Remove-Item $hkCfg -Recurse -Force -ErrorAction SilentlyContinue }
+    }
 
     Check 'A10' 'Exportar sons (--exportar-sons) gera os 8 arquivos .wav' {
         $dir = Join-Path $env:TEMP ("dso-sons-" + [Guid]::NewGuid().ToString('N'))

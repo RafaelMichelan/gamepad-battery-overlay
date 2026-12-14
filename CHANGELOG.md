@@ -2,6 +2,19 @@
 
 Todas as mudanças importantes deste projeto ficam registradas aqui.
 
+## [1.8] - 2026-12-14
+
+### Alterado
+- **Sons das notificações em estilo 8-bit** (pedido do usuário): onda de pulso e triangular em degraus, volume em 16 níveis a 60 passos por segundo, como nos videogames antigos. Melodias originais, ainda geradas pelo próprio programa (sem arquivos de som), com volume discreto e menos de 1 segundo.
+
+### Corrigido
+- **"Mostrar overlay" não ficava salvo** (relatado pelo usuário): o overlay voltava visível toda vez que o programa abria. Agora a escolha, pelo menu ou pelo atalho do controle, é gravada na hora (`OverlayHidden`) e vale na próxima abertura. As outras opções da bandeja já eram salvas.
+
+### Adicionado
+- Testes U9 (sons 8-bit), A18 ("Mostrar overlay" salvo pelo menu e pelo atalho) e A19 (nenhuma opção da bandeja volta ao padrão), e o item manual M36.
+- Modos de teste `--config <nome>`, `--overlay-visivel` e `--teste-ocultar menu|atalho`. A suíte não depende do overlay estar visível nem altera essa escolha.
+- Suíte: o A16 agora confere o aviso de "ativo" na hora certa (ele sai 8 s depois de abrir).
+
 ## [1.7.1] - 2026-11-15
 
 ### Corrigido
