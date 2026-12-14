@@ -1,9 +1,9 @@
 ﻿===============================================================================
-                       GAMEPAD BATTERY OVERLAY  -  v1.8
+                       GAMEPAD BATTERY OVERLAY  -  v1.9
 ===============================================================================
 
   Author ......: Rafael Gonçalez
-  Version .....: 1.8  (2026-12-14)
+  Version .....: 1.9  (2026-12-14)
   System ......: Windows 10 / 11
   Controllers .: DualSense (PS5), DualShock 4 (PS4) and Xbox
                  Bluetooth (tested) and USB
@@ -116,9 +116,21 @@
   Shows one line per connected controller, with the model, a battery icon
   and the percentage:
 
-        PS5  [■■■□ ]  65%
-        PS4  [■■□□ ]  45%
-        XBOX [■■■□ ]  77%
+        PS5  [■■■■□]  65%
+        PS4  [■■■□□]  45%
+        XBOX [■■■■□]  77%
+
+  LOOK: the overlay and the notifications have an old video game (8-bit)
+  style: letters and icons made of little squares, on a dark panel. The
+  battery has 5 blocks (each one is worth 20%) and, while the controller is
+  charging, a bolt appears next to it.
+  Prefer the look of the previous versions? It's still available, under the
+  name "Legacy": tray menu > Overlay > "Visual" (section 8).
+
+  SIZE: the overlay and the notifications adjust themselves to the main
+  screen. There are three sizes: Full HD, Quad HD and 4K. If you switch from
+  the monitor to the TV, for example, the size changes by itself. To choose
+  a fixed size: tray menu > Overlay > "Size" (section 8).
 
   Controllers appear in the order they connected.
   If the same controller is connected by cable and by Bluetooth at the same
@@ -142,11 +154,12 @@
   now and then). It may differ from Settings by 1 or 2% for a few moments.
   The Xbox controller doesn't report whether it's charging.
 
-  Bar colors:
+  Battery colors (the same in both looks):
     Green ........ above 50%
     Yellow ....... 21% to 50%
     Red .......... 20% or less
     Blue + bolt .. charging (cable connected)
+    Blue ......... fully charged, still on the cable
 
   Behavior:
   - It always stays on top of other windows.
@@ -190,12 +203,19 @@
  6. NOTIFICATIONS
 -------------------------------------------------------------------------------
 
-  Animated cards that appear right below the overlay, stay for about 4
-  seconds and disappear on their own. If several appear at once, they stack
-  (up to 4) and rearrange themselves when one leaves. Notifications of the
-  same kind (the shortcut, or the state of the same controller) replace
-  each other instead of stacking.
-  Clicks also go through them. All of them say which controller it is.
+  Animated cards that appear right below the overlay (or above it, in the
+  bottom corners of the screen), stay for about 4 seconds and disappear on
+  their own. If several appear at once, they stack (up to 4) and rearrange
+  themselves when one leaves. Notifications of the same kind (the shortcut,
+  or the state of the same controller) replace each other instead of
+  stacking.
+  Clicks also go through them. Notifications about a controller always say
+  which controller it is.
+
+  Each notification has an icon and a colored strip on the left side. Those
+  that show the battery also have a 20-block bar with the percentage.
+  In the Legacy look the cards are the previous ones, with rounded corners.
+  The 8-bit phrases are a little shorter, but they say the same thing.
 
     Color   Notification               When it appears
     ------  -------------------------  ------------------------------------
@@ -209,10 +229,14 @@
     Gray    Overlay hidden             you used the shortcut (section 7)
     Blue    Overlay visible            you used the shortcut again
 
-  SOUNDS: each notification has a short, quiet 8-bit style sound effect
-  (like old video games), under 1 second long.
+  SOUNDS: each notification has a short, quiet sound effect. There are two
+  styles, and you choose in: tray menu > Notifications > "Sound style". The
+  choice doesn't depend on the look: you can use the 8-bit look with the
+  Legacy sounds, or the other way around.
   The sounds were created by the program itself, by synthesis: there are no
   sound files and nothing was copied from other programs.
+
+  8-bit (default), old video game sounds, under 1 second long:
     Connected ........... four quick rising notes
     Disconnected ........ four quick falling notes
     Charging ............ "power-up": a very fast rising run
@@ -221,6 +245,18 @@
     Battery very low .... a double "low health" beep
     Overlay hidden ...... falling "blip"
     Overlay visible ..... rising "blip"
+
+  Legacy, the classic sounds (v1.2 to v1.7.1), similar to a small bell,
+  under 1.3 seconds long:
+    Connected ........... two rising notes
+    Disconnected ........ two falling notes
+    Charging ............ three quick rising notes
+    Fully charged ....... an opening chord
+    Charging stopped .... two short falling notes
+    Battery very low .... two low tones
+    Overlay hidden ...... falling "tick"
+    Overlay visible ..... rising "tick"
+
   To turn them off: tray menu > Notifications > "Notification sounds".
   The volume follows the Windows Volume Mixer (the program shows up there).
 
@@ -246,8 +282,17 @@
     again ....... shows it again       (blue "Overlay visible" notification)
 
   Holding it doesn't keep toggling: only the moment of the press counts.
-  If a game uses these buttons, turn the shortcut off in the tray menu
-  ("Controller shortcut").
+
+  DOES YOUR GAME USE L3 + R3? Change the shortcut buttons on PS4 and Xbox in:
+  tray > Controller > "Shortcut buttons on PS4 and Xbox"
+    - L3+R3 (default)
+    - Share+Options on PS4 · View+Menu on Xbox
+    - L1+R1+Share on PS4 · LB+RB+View on Xbox
+    - "Hold for 1 second": with this option checked, the shortcut only works
+      if you hold the buttons. A quick press is left for the game.
+  On the DualSense it's always the Mute button. The program only reads the
+  buttons, so the game also gets the press. To use no shortcut at all,
+  uncheck "Controller shortcut" in the same menu.
   Reminder: a controller with battery below 10% appears even when the
   overlay is hidden (section 5).
 
@@ -267,10 +312,12 @@
 
     Show overlay
     Overlay  >          Only show when battery is low / Always show below
-                        10% / Screen position / Battery scale
-    Notifications  >    Show notifications / Sounds / Notice when starting
-                        with Windows / Test notifications
-    Controller  >       Controller shortcut / Search for controllers now
+                        10% / Visual / Size / Screen position / Battery
+                        scale
+    Notifications  >    Show notifications / Sounds / Sound style / Notice
+                        when starting with Windows / Test notifications
+    Controller  >       Controller shortcut / Shortcut buttons on PS4 and
+                        Xbox / Search for controllers now
     RivaTuner (RTSS)  >
     Idioma / Language  >
     Start with Windows
@@ -288,6 +335,21 @@
       (and it isn't charging).
   - Always show when battery is below 10%
       Turns the mandatory alert from section 5 on/off. It's ON by default.
+  - Visual
+      "8-bit" (default): the old video game style.
+      "Legacy (the classic look)": the look up to v1.8, with Windows letters
+      and rounded corners, now sharp on Quad HD and 4K too.
+      The change applies immediately, to the overlay and the notifications,
+      and shows a sample notification. The sounds don't change (see "Sound
+      style").
+  - Size
+      "Automatic, by screen" (default): uses the right size for the main
+      screen and changes by itself when the screen changes (for example,
+      from the monitor to the TV).
+      "Full HD", "Quad HD" or "4K": always stays at that size, on any
+      screen. It's also a way to make everything bigger or smaller, as you
+      prefer.
+      The change applies immediately and shows a sample notification.
   - Screen position
       Chooses the screen corner: top right, top left, bottom right or
       bottom left. The notifications follow.
@@ -304,9 +366,12 @@
   - Notification sounds
       Turns the notification sound effects on/off. When turned on, it plays
       a sample "blip".
+  - Sound style
+      "8-bit" (default) or "Legacy (the classic sounds)": both lists are in
+      section 6. When you switch, the "Connected" sound plays as a sample.
   - Notice when starting with Windows
-      When the program opens with Windows, it shows "Gamepad Battery Overlay
-      is running" about 8 seconds after the desktop appears (with no
+      When the program opens with Windows, it shows a notification saying
+      it's running, about 8 seconds after the desktop appears (with no
       controller connected the program only lives in the tray icon, hence
       the notice). It's ON by default. Uncheck it if you don't want it.
   - Test notifications
@@ -314,7 +379,11 @@
 
   CONTROLLER
   - Controller shortcut (Mute on PS5 · L3+R3 on PS4 and Xbox)
-      Turns the shortcut from section 7 on/off.
+      Turns the shortcut from section 7 on/off. The name changes with the
+      chosen buttons.
+  - Shortcut buttons on PS4 and Xbox
+      Chooses the shortcut buttons and whether you must hold them for 1
+      second (section 7). Choosing also turns the shortcut on if it was off.
   - Search for controllers now
       Forces a new search for controllers (normally it's automatic).
 
@@ -409,7 +478,7 @@
       example.
 
 -------------------------------------------------------------------------------
- 11. KNOWN LIMITATIONS (version 1.8)
+ 11. KNOWN LIMITATIONS (version 1.9)
 -------------------------------------------------------------------------------
 
   - Xbox: there's no battery reading on a USB cable ("USB mode"). On
@@ -443,8 +512,11 @@
     standard requires. Use a USB-C cable with data. With a full battery,
     0.1 A is normal (it's only keeping the charge).
   - It only appears on the main monitor.
-  - Only tested at 100% display scaling. At higher scaling it may look
-    slightly blurry.
+  - 4K TVs and monitors: the program adjusts itself to Quad HD and 4K
+    screens and to Windows display scaling above 100% (125%, 150%, 200%...).
+    TESTED on a 4K TV by the author; not on a Quad HD screen yet. If it
+    looks too small or too big, choose the size in: tray menu > Overlay >
+    "Size". And tell us how it went (section 14).
   - DS4Windows: TESTED, they work together. With DS4Windows open, the
     overlay keeps reading the controllers, as long as the "Hide DS4
     Controller" option (exclusive mode) is OFF in DS4Windows.
@@ -482,6 +554,8 @@
   [done in v1.3] Xbox controller support (battery over Bluetooth,
                  "USB mode" on cable, L3+R3 shortcut).
   [done in v1.4] English translation.
+  [done in v1.9] Sizes for Quad HD and 4K screens and support for Windows
+                 display scaling (tested on a 4K TV).
   - Work together with input translation programs, such as DS4Windows and
     DSX, without interfering with them: the overlay will keep only READING
     the controller, without sending commands, and the goal is for it to
@@ -510,6 +584,20 @@
 -------------------------------------------------------------------------------
  16. VERSION HISTORY
 -------------------------------------------------------------------------------
+
+  v1.9   - New 8-bit style look: letters, icons, overlay and notifications
+           made of little squares, like old video games.
+         - The classic look is still there as an option: tray menu >
+           Overlay > Visual > "Legacy".
+         - Sizes for Full HD, Quad HD and 4K screens, chosen automatically
+           by the main screen or by you (Overlay > Size).
+         - The overlay and the notifications are no longer stretched and
+           blurry when Windows display scaling is above 100%, and the tray
+           icon is sharp and the right size at 200% or more. Tested on a 4K TV.
+         - The classic sounds are back as an option: Notifications > Sound
+           style > "Legacy".
+         - The shortcut buttons on PS4 and Xbox can be changed, with an
+           option to hold for 1 second (for games that use L3+R3).
 
   v1.8   - New 8-bit style notification sounds.
          - Fixed: "Show overlay" is now saved. Before, the overlay came back
@@ -575,7 +663,7 @@
           tray icon and test tool.
 
 ===============================================================================
-  Gamepad Battery Overlay v1.8  —  © 2026 Rafael Gonçalez
+  Gamepad Battery Overlay v1.9  —  © 2026 Rafael Gonçalez
   Free. Selling it is prohibited (PolyForm Noncommercial 1.0.0 license).
   Made with vibe-coding.
   "PlayStation", "DualSense" and "DualShock" are trademarks of Sony

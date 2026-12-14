@@ -8,14 +8,14 @@ using System.Runtime.InteropServices;
 [assembly: AssemblyCompany("Rafael Gonçalez")]
 [assembly: AssemblyProduct("Gamepad Battery Overlay")]
 [assembly: AssemblyCopyright("Copyright © 2026 Rafael Gonçalez")]
-[assembly: AssemblyVersion("1.8.0.0")]
-[assembly: AssemblyFileVersion("1.8.0.0")]
-[assembly: AssemblyInformationalVersion("1.8")]
+[assembly: AssemblyVersion("1.9.0.0")]
+[assembly: AssemblyFileVersion("1.9.0.0")]
+[assembly: AssemblyInformationalVersion("1.9")]
 [assembly: ComVisible(false)]
 
 public static class AppInfo
 {
     public const string Name = "Gamepad Battery Overlay";
-    public const string Version = "1.8";
+    public const string Version = "1.9";
     public const string Author = "Rafael Gonçalez";
 }

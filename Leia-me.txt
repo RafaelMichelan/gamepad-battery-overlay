@@ -1,9 +1,9 @@
 ﻿===============================================================================
-                       GAMEPAD BATTERY OVERLAY  -  v1.8
+                       GAMEPAD BATTERY OVERLAY  -  v1.9
 ===============================================================================
 
   Autor .......: Rafael Gonçalez
-  Versão ......: 1.8  (14/12/2026)
+  Versão ......: 1.9  (14/12/2026)
   Sistema .....: Windows 10 / 11
   Controles ...: DualSense (PS5), DualShock 4 (PS4) e Xbox
                  Bluetooth (testado) e USB
@@ -113,9 +113,21 @@
   Mostra uma linha por controle conectado, com o modelo, um ícone de bateria
   e a porcentagem:
 
-        PS5  [■■■□ ]  65%
-        PS4  [■■□□ ]  45%
-        XBOX [■■■□ ]  77%
+        PS5  [■■■■□]  65%
+        PS4  [■■■□□]  45%
+        XBOX [■■■■□]  77%
+
+  VISUAL: o overlay e os avisos têm o estilo dos videogames antigos (8-bit):
+  letras e ícones feitos de quadradinhos, num painel escuro. A bateria tem
+  5 blocos (cada um vale 20%) e, quando o controle está carregando, aparece
+  um raio ao lado dela.
+  Prefere a aparência das versões anteriores? Ela continua disponível, com o
+  nome "Legacy": menu da bandeja > Overlay > "Visual" (seção 8).
+
+  TAMANHO: o overlay e os avisos se ajustam sozinhos à tela principal. Há
+  três tamanhos: Full HD, Quad HD e 4K. Se você trocar o monitor pela TV, por
+  exemplo, o tamanho muda sozinho. Para escolher um tamanho fixo: menu da
+  bandeja > Overlay > "Tamanho" (seção 8).
 
   Os controles aparecem na ordem em que conectaram.
   Se o mesmo controle estiver ligado por cabo e por Bluetooth ao mesmo tempo,
@@ -138,11 +150,12 @@
   em quando). Pode ficar 1 ou 2% diferente das Configurações por alguns
   instantes. O Xbox não informa se está carregando.
 
-  Cores da barra:
+  Cores da bateria (iguais nos dois visuais):
     Verde ........ acima de 50%
     Amarelo ...... de 21% a 50%
     Vermelho ..... 20% ou menos
     Azul + raio .. carregando (cabo ligado)
+    Azul ......... carga completa, ainda no cabo
 
   Comportamento:
   - Fica sempre por cima das outras janelas.
@@ -185,12 +198,18 @@
  6. NOTIFICAÇÕES
 -------------------------------------------------------------------------------
 
-  Cartões animados que aparecem logo abaixo do overlay, ficam uns 4 segundos
-  e somem sozinhos. Se aparecerem várias ao mesmo tempo, elas se empilham
-  (até 4) e se reorganizam sozinhas quando uma sai. Avisos do mesmo tipo
-  (o atalho, ou o estado de um mesmo controle) se substituem em vez de
-  empilhar.
-  O clique também passa através delas. Todas dizem qual controle é.
+  Cartões animados que aparecem logo abaixo do overlay (ou acima dele, nos
+  cantos de baixo da tela), ficam uns 4 segundos e somem sozinhos. Se
+  aparecerem vários ao mesmo tempo, eles se empilham (até 4) e se reorganizam
+  sozinhos quando um sai. Avisos do mesmo tipo (o atalho, ou o estado de um
+  mesmo controle) se substituem em vez de empilhar.
+  O clique também passa através deles. Os avisos de um controle sempre dizem
+  qual controle é.
+
+  Cada aviso tem um ícone e uma faixa colorida do lado esquerdo. Os que
+  mostram a bateria têm também uma barra de 20 blocos com a porcentagem.
+  No visual Legacy os cartões são os de antes, com cantos arredondados. As
+  frases do 8-bit são um pouco mais curtas, mas dizem a mesma coisa.
 
     Cor       Aviso                     Quando aparece
     --------  ------------------------  ------------------------------------
@@ -204,10 +223,14 @@
     Cinza     Overlay oculto            você usou o atalho (ver seção 7)
     Azul      Overlay visível           você usou o atalho de novo
 
-  SONS: cada aviso tem um efeito sonoro curto e baixinho, em estilo 8-bit
-  (videogame antigo), com menos de 1 segundo.
+  SONS: cada aviso tem um efeito sonoro curto e baixinho. Há dois estilos, e
+  você escolhe em: menu da bandeja > Notificações > "Estilo dos sons". A
+  escolha não depende do visual: dá para usar o visual 8-bit com os sons
+  Legacy, ou o contrário.
   Os sons foram criados pelo próprio programa, por síntese: não há arquivos
   de som e nada foi copiado de outros programas.
+
+  8-bit (padrão), som de videogame antigo, com menos de 1 segundo:
     Conectado ........... quatro notas rápidas subindo
     Desconectado ........ quatro notas rápidas descendo
     Carregando .......... "power-up": escada bem rápida subindo
@@ -216,6 +239,18 @@
     Bateria muito baixa . bipe duplo de "pouca vida"
     Overlay oculto ...... "blip" descendo
     Overlay visível ..... "blip" subindo
+
+  Legacy, os sons clássicos (v1.2 até a v1.7.1), parecidos com um sininho,
+  com menos de 1,3 segundo:
+    Conectado ........... duas notas subindo
+    Desconectado ........ duas notas descendo
+    Carregando .......... três notas rápidas subindo
+    Carga completa ...... acorde que se abre
+    Carregamento parado . duas notas curtas caindo
+    Bateria muito baixa . dois toques graves
+    Overlay oculto ...... "tic" descendo
+    Overlay visível ..... "tic" subindo
+
   Para desligar: menu da bandeja > Notificações > "Sons das notificações".
   O volume segue o Mixer de Volume do Windows (o programa aparece lá).
 
@@ -241,8 +276,17 @@
     de novo ..... mostra de novo    (aviso azul "Overlay visível")
 
   Segurar não fica alternando: só conta o momento do aperto.
-  Se algum jogo usar esses botões, desligue o atalho no menu da bandeja
-  ("Atalho no controle").
+
+  O JOGO USA L3 + R3? Troque os botões do atalho no PS4 e no Xbox em:
+  bandeja > Controle > "Botões do atalho no PS4 e Xbox"
+    - L3+R3 (padrão)
+    - Share+Options no PS4 · View+Menu no Xbox
+    - L1+R1+Share no PS4 · LB+RB+View no Xbox
+    - "Segurar por 1 segundo": com esta opção marcada, o atalho só vale se
+      você segurar os botões. Um toque rápido fica só para o jogo.
+  No DualSense é sempre o botão Mute. O programa só lê os botões, então o
+  jogo também recebe o aperto. Para não usar atalho nenhum, desmarque
+  "Atalho no controle" no mesmo menu.
   Lembrete: um controle com bateria abaixo de 10% aparece mesmo com o overlay
   oculto (seção 5).
 
@@ -262,10 +306,12 @@
 
     Mostrar overlay
     Overlay  >        Só mostrar com bateria baixa / Sempre mostrar abaixo
-                      de 10% / Posição na tela / Escala da bateria
-    Notificações  >   Mostrar notificações / Sons / Aviso ao iniciar com o
-                      Windows / Testar notificações
-    Controle  >       Atalho no controle / Procurar controles agora
+                      de 10% / Visual / Tamanho / Posição na tela /
+                      Escala da bateria
+    Notificações  >   Mostrar notificações / Sons / Estilo dos sons / Aviso
+                      ao iniciar com o Windows / Testar notificações
+    Controle  >       Atalho no controle / Botões do atalho no PS4 e Xbox /
+                      Procurar controles agora
     RivaTuner (RTSS)  >
     Idioma / Language  >
     Iniciar com o Windows
@@ -283,6 +329,19 @@
       (e não está carregando).
   - Sempre mostrar com bateria abaixo de 10%
       Liga/desliga o alerta obrigatório da seção 5. Vem LIGADO.
+  - Visual
+      "8-bit" (padrão): o estilo dos videogames antigos.
+      "Legacy (o visual clássico)": a aparência até a v1.8, com letras do
+      Windows e cantos arredondados, agora nítida também em Quad HD e 4K.
+      A troca vale na hora, para o overlay e os avisos, e mostra um aviso de
+      amostra. Os sons não mudam (veja "Estilo dos sons").
+  - Tamanho
+      "Automático, pela tela" (padrão): usa o tamanho certo para a tela
+      principal e troca sozinho quando ela muda (por exemplo, do monitor
+      para a TV).
+      "Full HD", "Quad HD" ou "4K": fica sempre nesse tamanho, em qualquer
+      tela. Serve também para deixar tudo maior ou menor, a seu gosto.
+      A troca vale na hora e mostra um aviso de amostra.
   - Posição na tela
       Escolhe o canto da tela: superior direito, superior esquerdo,
       inferior direito ou inferior esquerdo. As notificações acompanham.
@@ -298,9 +357,12 @@
   - Sons das notificações
       Liga/desliga os efeitos sonoros dos avisos. Ao ligar, toca um "blip"
       de amostra.
+  - Estilo dos sons
+      "8-bit" (padrão) ou "Legacy (os sons clássicos)": as duas listas estão
+      na seção 6. Ao trocar, toca o som de "Conectado" como amostra.
   - Aviso ao iniciar com o Windows
-      Quando o programa abre junto com o Windows, mostra "Gamepad Battery
-      Overlay ativo" uns 8 segundos depois de a área de trabalho aparecer
+      Quando o programa abre junto com o Windows, mostra um aviso de que
+      está ativo, uns 8 segundos depois de a área de trabalho aparecer
       (sem controle conectado o programa fica só no ícone da bandeja, por
       isso o aviso). Vem LIGADO. Desmarque se não quiser o aviso.
   - Testar notificações
@@ -308,7 +370,11 @@
 
   CONTROLE
   - Atalho no controle (Mute no PS5 · L3+R3 no PS4 e Xbox)
-      Liga/desliga o atalho da seção 7.
+      Liga/desliga o atalho da seção 7. O nome muda conforme os botões
+      escolhidos.
+  - Botões do atalho no PS4 e Xbox
+      Escolhe os botões do atalho e se é preciso segurar por 1 segundo
+      (seção 7). Escolher também liga o atalho, se estava desligado.
   - Procurar controles agora
       Força uma nova busca de controles (normalmente é automático).
 
@@ -388,7 +454,7 @@
       Use -IntervaloSeg 30 para gravar a cada 30 segundos, por exemplo.
 
 -------------------------------------------------------------------------------
- 10. LIMITAÇÕES CONHECIDAS (versão 1.8)
+ 10. LIMITAÇÕES CONHECIDAS (versão 1.9)
 -------------------------------------------------------------------------------
 
   - Xbox: no cabo USB não há leitura de bateria ("USB mode"). No Bluetooth
@@ -421,8 +487,11 @@
     se limita a 0,1 A, como manda a norma USB. Use um cabo USB-C com dados.
     Com a bateria cheia, 0,1 A é normal (ele só mantém a carga).
   - Aparece só no monitor principal.
-  - Testado só com escala de tela em 100%. Em escalas maiores pode ficar
-    levemente borrado.
+  - TV e monitor 4K: o programa se ajusta sozinho às telas Quad HD e 4K e à
+    escala do Windows acima de 100% (125%, 150%, 200%...). TESTADO numa
+    TV 4K pelo autor; ainda não numa tela Quad HD. Se ficar pequeno ou
+    grande demais, escolha o tamanho em: menu da bandeja > Overlay >
+    "Tamanho". E conte como ficou (seção 13).
   - DS4Windows: TESTADO, convive. Com o DS4Windows aberto o overlay continua
     lendo os controles, desde que a opção "Hide DS4 Controller" (modo
     exclusivo) esteja DESLIGADA no DS4Windows.
@@ -459,6 +528,8 @@
   [feito na v1.3] Suporte a controles de Xbox (bateria no Bluetooth,
                   "USB mode" no cabo, atalho L3+R3).
   [feito na v1.4] Tradução para o inglês.
+  [feito na v1.9] Tamanhos para telas Quad HD e 4K e suporte à escala do
+                  Windows (testado numa TV 4K).
   - Funcionar junto com programas de tradução de input, como DS4Windows e
     DSX, sem interferir neles: o overlay vai continuar só LENDO o controle,
     sem mandar comandos, e a ideia é ele continuar enxergando o controle mesmo
@@ -487,6 +558,20 @@
 -------------------------------------------------------------------------------
  15. HISTÓRICO DE VERSÕES
 -------------------------------------------------------------------------------
+
+  v1.9   - Visual novo em estilo 8-bit: letras, ícones, overlay e avisos
+           feitos de quadradinhos, como nos videogames antigos.
+         - O visual clássico continua como opção: menu da bandeja >
+           Overlay > Visual > "Legacy".
+         - Tamanhos para telas Full HD, Quad HD e 4K, escolhidos sozinhos
+           pela tela principal ou por você (Overlay > Tamanho).
+         - O overlay e os avisos não são mais esticados e borrados quando a
+           escala do Windows está acima de 100%, e o ícone da bandeja fica
+           nítido e no tamanho certo em 200% ou mais. Testado numa TV 4K.
+         - Os sons clássicos voltaram como opção: Notificações > Estilo dos
+           sons > "Legacy".
+         - Os botões do atalho no PS4 e no Xbox podem ser trocados, com opção
+           de segurar por 1 segundo (para jogos que usam L3+R3).
 
   v1.8   - Sons das notificações novos, em estilo 8-bit.
          - Corrigido: "Mostrar overlay" agora fica salvo. Antes o overlay
@@ -554,7 +639,7 @@
           ícone na bandeja e ferramenta de teste.
 
 ===============================================================================
-  Gamepad Battery Overlay v1.8  —  © 2026 Rafael Gonçalez
+  Gamepad Battery Overlay v1.9  —  © 2026 Rafael Gonçalez
   Gratuito. Venda proibida (licença PolyForm Noncommercial 1.0.0).
   Feito com vibe-coding.
   "PlayStation", "DualSense" e "DualShock" são marcas da Sony Interactive

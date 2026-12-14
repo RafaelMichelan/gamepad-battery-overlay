@@ -10,11 +10,13 @@ public enum Sfx { Connect, Disconnect, Charging, Full, Unplug, Low, Hide, Show }
 
 public static class SoundFx
 {
-    const int Rate = 44100;
+    public const int Rate = 44100;
+    /// <summary>Estilo dos sons: false = 8-bit (padrão), true = Legacy (os clássicos, LegacySounds.cs).</summary>
+    public static bool Legacy;
     /// <summary>Pico do som mais alto (0..1). 0.10 = -20 dBFS: a onda quadrada soa mais forte que um sino no mesmo pico.</summary>
     public const double MaxPeak = 0.10;
 
-    static readonly Dictionary<Sfx, byte[]> cache = new Dictionary<Sfx, byte[]>();
+    static readonly Dictionary<int, byte[]> cache = new Dictionary<int, byte[]>();
     static readonly object sync = new object();
     static SoundPlayer player;          // mantém o som vivo enquanto toca
     static MemoryStream stream;
@@ -95,8 +97,8 @@ public static class SoundFx
         return Math.Round((tri + 1) * 7.5) / 7.5 - 1;   // 16 degraus
     }
 
-    /// <summary>Gera o som como um arquivo WAV (PCM 16 bits, mono, 44,1 kHz) em memória.</summary>
-    public static byte[] Wav(Sfx k)
+    /// <summary>Gera o som 8-bit: amostras de -1 a 1, mono.</summary>
+    static double[] Samples(Sfx k)
     {
         double gain;
         Note[] notes = Design(k, out gain);
@@ -132,7 +134,14 @@ public static class SoundFx
         foreach (double v in buf) peak = Math.Max(peak, Math.Abs(v));
         double scale = MaxPeak * gain / peak;
         for (int i = 0; i < total; i++) buf[i] *= scale;
+        return buf;
+    }
 
+    /// <summary>Gera o som, no estilo escolhido, como um arquivo WAV (PCM 16 bits, mono, 44,1 kHz) em memória.</summary>
+    public static byte[] Wav(Sfx k)
+    {
+        double[] buf = Legacy ? LegacySounds.Samples(k) : Samples(k);
+        int total = buf.Length;
         using (var ms = new MemoryStream())
         using (var bw = new BinaryWriter(ms))
         {
@@ -153,7 +162,8 @@ public static class SoundFx
         lock (sync)
         {
             byte[] w;
-            if (!cache.TryGetValue(k, out w)) cache[k] = w = Wav(k);
+            int id = (int)k + (Legacy ? 100 : 0);
+            if (!cache.TryGetValue(id, out w)) cache[id] = w = Wav(k);
             return w;
         }
     }

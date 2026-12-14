@@ -66,6 +66,18 @@ public static class TrayIcon
     public static Bitmap Draw(int size, int pct, Color fill, bool lightBar)
     {
         if (size < 16) size = 16;
+        // telas com escala maior (32, 40, 48 px...): amplia o desenho por um número inteiro, para continuar nítido
+        int k16 = size / 16, k24 = size / 24;
+        int k = k24 * 24 >= k16 * 16 ? k24 : k16, unit = k24 * 24 >= k16 * 16 ? 24 : 16;
+        if (k > 1)
+        {
+            var large = new Bitmap(size, size, PixelFormat.Format32bppArgb);
+            int off = (size - unit * k) / 2;
+            using (Bitmap small = Draw(unit, pct, fill, lightBar))
+                for (int y = 0; y < unit * k; y++)
+                    for (int x = 0; x < unit * k; x++) large.SetPixel(off + x, off + y, small.GetPixel(x / k, y / k));
+            return large;
+        }
         var bmp = new Bitmap(size, size, PixelFormat.Format32bppArgb);
         bool big = size >= 24;
         int box = big ? 24 : 16;

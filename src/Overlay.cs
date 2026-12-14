@@ -17,13 +17,6 @@ public class OverlayForm : Form
     static string RegKey = @"Software\GamepadBatteryOverlay";   // até a v1.5: Software\DualSenseOverlay (migrado, ver Settings.cs)
     const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
     const string RunName = "GamepadBatteryOverlay";
-    const int LineH = 32, OverlayW = 128;
-
-    static readonly Color AccentBlue = Color.FromArgb(0x3D, 0x8B, 0xFF);
-    static readonly Color AccentRed = Color.FromArgb(0xFF, 0x5A, 0x5F);
-    static readonly Color AccentGreen = Color.FromArgb(0x34, 0xC7, 0x59);
-    static readonly Color AccentAmber = Color.FromArgb(0xF5, 0xA6, 0x23);
-    static readonly Color AccentGray = Color.FromArgb(0x8A, 0x8F, 0x98);
 
     [StructLayout(LayoutKind.Sequential)]
     struct DEV_BROADCAST_DEVICEINTERFACE { public int dbcc_size; public int dbcc_devicetype; public int dbcc_reserved; public Guid dbcc_classguid; public short dbcc_name; }
@@ -75,33 +68,35 @@ public class OverlayForm : Form
         ShowInTaskbar = false;
         TopMost = true;
         StartPosition = FormStartPosition.Manual;
-        BackColor = Color.FromArgb(20, 20, 24);
-        Opacity = 0.85;
-        Size = new Size(OverlayW, LineH);
-        DoubleBuffered = true;
 
         using (var k = Registry.CurrentUser.CreateSubKey(RegKey))
         {
-            corner = (string)k.GetValue("Corner", "TR");
-            onlyLow = (int)k.GetValue("OnlyLow", 0) == 1;
-            userHidden = !tempVisibility && (int)k.GetValue("OverlayHidden", 0) == 1; // "Mostrar overlay" desmarcado na última vez (v1.8)
-            notify = (int)k.GetValue("Notify", 1) == 1;
-            sounds = (int)k.GetValue("Sounds", 1) == 1;
-            startupNotice = (int)k.GetValue("StartupNotice", 1) == 1;
-            btnToggle = (int)k.GetValue("MuteToggle", 1) == 1;
-            forceLow = (int)k.GetValue("ForceLow", 1) == 1;
-            PadHid.LegacyScale = (int)k.GetValue("BatteryScale", 0) == 1; // 0 = corrigida (0-8), 1 = antiga (0-10)
+            corner = k.GetValue("Corner") as string ?? "TR";
+            onlyLow = ReadInt(k, "OnlyLow", 0) == 1;
+            userHidden = !tempVisibility && ReadInt(k, "OverlayHidden", 0) == 1; // "Mostrar overlay" desmarcado na última vez (v1.8)
+            notify = ReadInt(k, "Notify", 1) == 1;
+            sounds = ReadInt(k, "Sounds", 1) == 1;
+            startupNotice = ReadInt(k, "StartupNotice", 1) == 1;
+            btnToggle = ReadInt(k, "MuteToggle", 1) == 1;
+            Shortcut.Combo = Shortcut.Valid(ReadInt(k, "ShortcutCombo", Shortcut.Sticks)); // PS4 e Xbox: 0 L3+R3, 1 Share+Options, 2 L1+R1+Share
+            Shortcut.Hold = ReadInt(k, "ShortcutHold", 0) == 1;
+            forceLow = ReadInt(k, "ForceLow", 1) == 1;
+            Skin.Legacy = (styleOverride >= 0 ? styleOverride : ReadInt(k, "Style", Skin.EightBit)) == Skin.LegacyStyle; // visual: 0 = 8-bit, 1 = Legacy
+            sizeMode = sizeOverride >= 0 ? sizeOverride : ReadInt(k, "Size", PixelScale.Auto); // 0 automático, 1 Full HD, 2 Quad HD, 3 4K
+            if (sizeMode < PixelScale.Auto || sizeMode > PixelScale.UltraHD) sizeMode = PixelScale.Auto;
+            SoundFx.Legacy = ReadInt(k, "SoundStyle", 0) == 1; // sons: 0 = 8-bit, 1 = Legacy
+            PadHid.LegacyScale = ReadInt(k, "BatteryScale", 0) == 1; // 0 = corrigida (0-8), 1 = antiga (0-10)
             Lang.Apply(langOverride ?? (k.GetValue("Language", "") as string)); // "pt", "en" ou vazio (= idioma do Windows)
-            rtssMode = rtssModeOverride >= 0 ? rtssModeOverride : (int)k.GetValue("Rtss", RtssFullscreenOnly); // 0 desligado, 1 só tela cheia exclusiva, 2 sempre
+            rtssMode = rtssModeOverride >= 0 ? rtssModeOverride : ReadInt(k, "Rtss", RtssFullscreenOnly); // 0 desligado, 1 só tela cheia exclusiva, 2 sempre
             if (rtssMode < RtssOff || rtssMode > RtssAlways) rtssMode = RtssFullscreenOnly;
         }
 
+        PixelScale.Refresh(sizeMode);
         BuildTray();
         SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged; // tema claro/escuro: redesenha o ícone
-        ApplySize(1);
 
         var topTimer = new System.Windows.Forms.Timer { Interval = 2000 };
-        topTimer.Tick += (s, e) => { if (Visible) SetWindowPos(Handle, HWND_TOPMOST, 0, 0, 0, 0, 0x0013 /* NOSIZE|NOMOVE|NOACTIVATE */); };
+        topTimer.Tick += (s, e) => { RefreshScale(false); if (Visible) SetWindowPos(Handle, HWND_TOPMOST, 0, 0, 0, 0, 0x0013 /* NOSIZE|NOMOVE|NOACTIVATE */); };
         topTimer.Start();
 
         rtss = new RtssOsd(rtssMappingOverride ?? RtssOsd.DefaultMapping);
@@ -231,7 +226,7 @@ public class OverlayForm : Form
             using (var fs = new FileStream(h, FileAccess.Read, d.InLen, false))
             {
                 byte[] buf = new byte[d.InLen];
-                bool prevBtn = true;              // ignora se já estiver apertado ao conectar
+                var press = new PressDetector();
                 int lastBat = -1;
                 BatteryState posted = null, cand = null;
                 DateTime candSince = DateTime.MinValue;
@@ -250,12 +245,13 @@ public class OverlayForm : Form
                     // Os controles mandam centenas de pacotes por segundo; isso mantém o uso de CPU perto de zero.
                     int bat = buf[d.BatteryIndex];
                     bool pressed = PadHid.TogglePressed(d, buf);
-                    if (bat == lastBat && pressed == prevBtn && cand == null) continue;
+                    long now = clock.ElapsedMilliseconds;
+                    int hold = d.IsDS4 && Shortcut.Hold ? Shortcut.HoldMs : 0; // o Mute do DualSense é sempre no aperto
+                    if (bat == lastBat && !press.Pending(pressed, now, hold) && cand == null) continue;
                     if (d.Bluetooth && !PadHid.CheckCrc(buf)) continue;
                     wrong = 0;
 
-                    if (pressed && !prevBtn) Post(ToggleByButton);
-                    prevBtn = pressed;
+                    if (press.Update(pressed, now, hold)) Post(ToggleByButton);
                     lastBat = bat;
 
                     BatteryState s = PadHid.Decode(d, buf);
@@ -324,13 +320,13 @@ public class OverlayForm : Form
         }
     }
 
-    // Atalho L3+R3 no Xbox: lê os botões pelo XInput (só leitura) 20x por segundo, só nas posições
+    // Atalho no Xbox (L3+R3 ou o escolhido na bandeja): lê os botões pelo XInput (só leitura) 20x por segundo, só nas posições
     // que têm um Xbox de verdade. Sem Xbox conectado, só confere de novo a cada 1 s.
     volatile int[] xboxSlots = new int[0];
 
     void XboxButtonsLoop()
     {
-        var prev = new Dictionary<int, bool>();
+        var prev = new Dictionary<int, PressDetector>();
         while (!IsDisposed)
         {
             int[] slots = xboxSlots;
@@ -339,10 +335,9 @@ public class OverlayForm : Form
             {
                 int b = XboxHid.GetButtons(slot);
                 bool pressed = b >= 0 && XboxHid.TogglePressed((ushort)b);
-                bool was;
-                if (!prev.TryGetValue(slot, out was)) was = true; // ignora se já estiver apertado ao conectar
-                if (pressed && !was) Post(ToggleByButton);
-                prev[slot] = pressed;
+                PressDetector press;
+                if (!prev.TryGetValue(slot, out press)) prev[slot] = press = new PressDetector();
+                if (press.Update(pressed, clock.ElapsedMilliseconds, Shortcut.Hold ? Shortcut.HoldMs : 0)) Post(ToggleByButton);
             }
             foreach (int k in new List<int>(prev.Keys)) if (Array.IndexOf(slots, k) < 0) prev.Remove(k);
             Thread.Sleep(50);
@@ -375,8 +370,22 @@ public class OverlayForm : Form
         RegisterDeviceNotification(Handle, ref f, 0);
     }
 
+    System.Windows.Forms.Timer scaleTimer;
+
     protected override void WndProc(ref Message m)
     {
+        const int WM_DISPLAYCHANGE = 0x007E, WM_SETTINGCHANGE = 0x001A, WM_DPICHANGED = 0x02E0;
+        if (m.Msg == WM_DISPLAYCHANGE || m.Msg == WM_SETTINGCHANGE || m.Msg == WM_DPICHANGED)
+        {
+            // resolução, escala, tela principal ou barra de tarefas mudou: espera assentar e reajusta
+            if (scaleTimer == null)
+            {
+                scaleTimer = new System.Windows.Forms.Timer { Interval = 300 };
+                scaleTimer.Tick += (s, a) => { scaleTimer.Stop(); RefreshScale(false); };
+            }
+            scaleTimer.Stop(); scaleTimer.Start();
+            if (m.Msg == WM_DPICHANGED) return; // o tamanho é nosso: não deixa o Windows redimensionar a janela
+        }
         const int WM_DEVICECHANGE = 0x0219, DBT_ARRIVAL = 0x8000, DBT_REMOVE = 0x8004;
         if (m.Msg == WM_DEVICECHANGE && m.LParam != IntPtr.Zero)
         {
@@ -443,8 +452,7 @@ public class OverlayForm : Form
             else if (prev == null)
             {
                 if (!order.Contains(key)) order.Add(key);
-                if (s.Ok) Toast(ToastWindow.GlyphGamepad, AccentBlue, s.Name + Lang.T(" conectado", " connected"),
-                    "via " + s.Conn + (s.NoBattery ? "  ·  " + BatteryRules.NoBatteryLabel(s) : s.Charging ? Lang.T("  ·  carregando", "  ·  charging") : s.Full ? Lang.T("  ·  carga completa", "  ·  fully charged") : ""),
+                if (s.Ok) Toast(PixelIcon.Pad, Tone.Blue, Texts.Connected(s.Name), Texts.ConnectedSub(s),
                     s.NoBattery ? -1 : s.Percent, s.Charging, "pad:" + key, Sfx.Connect);
             }
             else Transitions(prev, s);
@@ -465,9 +473,7 @@ public class OverlayForm : Form
                 if (current.ContainsKey(k)) return;
                 BatteryState last;
                 if (known.TryGetValue(k, out last))
-                    Toast(ToastWindow.GlyphGamepad, AccentRed, last.Name + Lang.T(" desconectado", " disconnected"),
-                        last.NoBattery ? Lang.T("Estava via ", "Was on ") + last.Conn + "  ·  " + BatteryRules.NoBatteryLabel(last)
-                                       : Lang.T("Última leitura de bateria: ", "Last battery reading: ") + last.Percent + "%",
+                    Toast(PixelIcon.Pad, Tone.Red, Texts.Disconnected(last.Name), Texts.DisconnectedSub(last),
                         -1, false, "pad:" + k, Sfx.Disconnect);
                 known.Remove(k); order.Remove(k); lowWarned.Remove(k);
                 UpdateVisuals();
@@ -483,11 +489,11 @@ public class OverlayForm : Form
         if (prev == null || !prev.Ok || !s.Ok || prev.Status == s.Status) return;
         string g = "pad:" + s.Key;
         if (s.Charging)
-            Toast(ToastWindow.GlyphBolt, AccentGreen, Lang.T("Carregando", "Charging"), s.Name + Lang.T("  ·  cabo conectado", "  ·  cable connected"), s.Percent, true, g, Sfx.Charging);
+            Toast(PixelIcon.Bolt, Tone.Green, Texts.Charging, Texts.ChargingSub(s.Name), s.Percent, true, g, Sfx.Charging);
         else if (s.Full)
-            Toast(ToastWindow.GlyphBatteryFull, AccentGreen, Lang.T("Carga completa", "Fully charged"), s.Name + Lang.T("  ·  já pode desconectar o cabo", "  ·  you can unplug the cable"), 100, false, g, Sfx.Full);
+            Toast(PixelIcon.Battery, Tone.Green, Texts.Full, Texts.FullSub(s.Name), 100, false, g, Sfx.Full);
         else
-            Toast(ToastWindow.GlyphGamepad, AccentAmber, Lang.T("Carregamento parado", "Charging stopped"), s.Name + Lang.T("  ·  usando a bateria", "  ·  running on battery"), s.Percent, false, g, Sfx.Unplug);
+            Toast(PixelIcon.Pad, Tone.Amber, Texts.Stopped, Texts.StoppedSub(s.Name), s.Percent, false, g, Sfx.Unplug);
     }
 
     static bool IsCritical(BatteryState s) { return BatteryRules.IsCritical(s); } // sem informação de bateria nunca é crítico
@@ -497,7 +503,7 @@ public class OverlayForm : Form
         if (IsCritical(s))
         {
             if (lowWarned.Add(key))
-                Toast(ToastWindow.GlyphWarning, AccentRed, Lang.T("Bateria muito baixa", "Battery very low"), s.Name + Lang.T("  ·  carregue o controle", "  ·  charge the controller"), s.Percent, false, "low:" + key, Sfx.Low);
+                Toast(PixelIcon.Warning, Tone.Red, Texts.Low, Texts.LowSub(s.Name), s.Percent, false, "low:" + key, Sfx.Low);
         }
         else lowWarned.Remove(key);
     }
@@ -507,25 +513,25 @@ public class OverlayForm : Form
 
     // group: notificações do mesmo grupo se substituem em vez de empilhar
     // ("pad:MAC" = estado de um controle, "low:MAC" = bateria crítica, "toggle" = atalho)
-    void Toast(string glyph, Color accent, string title, string sub, int pct, bool charging, string group, Sfx sfx)
+    void Toast(PixelIcon icon, Tone tone, string title, string sub, int pct, bool charging, string group, Sfx sfx)
     {
         if (!notify) return;
-        Action a = () => { Card(glyph, accent, title, sub, pct, charging, group); PlaySfx(sfx); };
+        Action a = () => { Card(icon, tone, title, sub, pct, charging, group); PlaySfx(sfx); };
         if (queuedToasts != null) queuedToasts.Add(a); else a();
     }
 
     // Mostra um aviso: cartão na tela normalmente; dentro do jogo (pelo RivaTuner) quando um jogo está em
     // tela cheia exclusiva, onde o cartão não apareceria.
-    void Card(string glyph, Color accent, string title, string sub, int pct, bool charging, string group)
+    void Card(PixelIcon icon, Tone tone, string title, string sub, int pct, bool charging, string group)
     {
         if (rtssInGame)
         {
-            rtssNotice = "<C=" + (accent.ToArgb() & 0xFFFFFF).ToString("X6") + ">" + title + "<C>" + (string.IsNullOrEmpty(sub) ? "" : "  " + sub);
+            rtssNotice = "<C=" + (Skin.Accent(tone).ToArgb() & 0xFFFFFF).ToString("X6") + ">" + title + "<C>" + (string.IsNullOrEmpty(sub) ? "" : "  " + sub.Replace('\n', ' '));
             rtssNoticeUntil = DateTime.UtcNow.AddSeconds(5);
             RtssPush();
             return;
         }
-        ToastWindow.ShowToast(glyph, accent, title, sub, pct, charging, corner, group);
+        ToastWindow.ShowToast(icon, tone, title, sub, pct, charging, corner, group);
     }
 
     // =====================================================================================
@@ -596,15 +602,34 @@ public class OverlayForm : Form
         UpdateVisuals();
     }
 
+    ToolStripMenuItem[] comboItems;
+    ToolStripMenuItem miHold;
+
+    static string ShortcutMenuText()
+    {
+        string pads = Shortcut.Combo == Shortcut.Sticks ? Lang.T("L3+R3 no PS4 e Xbox", "L3+R3 on PS4 and Xbox")
+                                                        : Lang.T(Shortcut.Ps4Name + " no PS4 · " + Shortcut.XboxName + " no Xbox", Shortcut.Ps4Name + " on PS4 · " + Shortcut.XboxName + " on Xbox");
+        return Lang.T("Atalho no controle (Mute no PS5 · ", "Controller shortcut (Mute on PS5 · ") + pads + ")";
+    }
+
+    // Escolher os botões também liga o atalho, se estava desligado (quem escolhe quer usar)
+    void SetShortcut(int c, bool hold)
+    {
+        Shortcut.Combo = c; Shortcut.Hold = hold; btnToggle = true;
+        Save("ShortcutCombo", c); Save("ShortcutHold", hold ? 1 : 0); Save("MuteToggle", 1);
+        for (int i = 0; i < comboItems.Length; i++) comboItems[i].Checked = i == c;
+        miHold.Checked = hold; miBtn.Checked = true; miBtn.Text = ShortcutMenuText();
+    }
+
     void ToggleByButton()
     {
         if (!btnToggle) return;
         ToggleOverlay();
         PlaySfx(userHidden ? Sfx.Hide : Sfx.Show);
         if (userHidden)
-            Card("", AccentGray, Lang.T("Overlay oculto", "Overlay hidden"), Lang.T("Mute (PS5) ou L3+R3 (PS4/Xbox) mostra de novo", "Mute (PS5) or L3+R3 (PS4/Xbox) shows it again"), -1, false, "toggle");
+            Card(PixelIcon.EyeOff, Tone.Gray, Texts.Hidden, Texts.HiddenSub, -1, false, "toggle");
         else
-            Card("", AccentBlue, Lang.T("Overlay visível", "Overlay visible"), current.Count + (current.Count == 1 ? Lang.T(" controle conectado", " controller connected") : Lang.T(" controles conectados", " controllers connected")), -1, false, "toggle");
+            Card(PixelIcon.EyeOn, Tone.Blue, Texts.Visible, Texts.VisibleSub(current.Count), -1, false, "toggle");
     }
 
     // =====================================================================================
@@ -623,109 +648,87 @@ public class OverlayForm : Form
             if (normal || forced) ls.Add(s);
         }
         lines = ls;
-        ApplySize(Math.Max(1, ls.Count));
+        DrawOverlay();
         allowShow = true;
         bool showWindow = ls.Count > 0 && !rtssInGame; // em jogo com tela cheia exclusiva, quem mostra é o RivaTuner
-        if (showWindow && !Visible) Show();
+        if (showWindow && !Visible) { Show(); PlaceWindow(); }
         else if (!showWindow && Visible) Hide();
-        ToastWindow.OverlayHeight = showWindow ? Height : 0;
+        ToastWindow.OverlayHeight = showWindow ? OverlayH : 0;
         RtssPush();
-        Invalidate();
         UpdateTray();
     }
 
-    void ApplySize(int n)
+    // ---- desenho: a imagem vem pronta do visual escolhido (Skin), no tamanho da tela (PixelScale) ----
+    readonly LayeredSurface surface = new LayeredSurface();
+    static int styleOverride = -1, sizeOverride = -1;  // --visual 8bit|legacy, --tamanho auto|fullhd|quadhd|4k: só nesta execução
+    int sizeMode;
+
+    int OverlayH { get { return Math.Max(1, lines.Count) * Skin.LineH; } }
+
+    void DrawOverlay()
     {
-        int h = n * LineH;
-        if (Height != h || Region == null)
-        {
-            Size = new Size(OverlayW, h);
-            using (var path = Rounded(new Rectangle(0, 0, OverlayW, h), 10)) Region = new Region(path);
-        }
+        var rows = new List<PixelRow>();
+        foreach (BatteryState s in lines)
+            rows.Add(new PixelRow { Tag = s.Tag, Label = s.Ok && !BatteryRules.ShowsBattery(s) ? BatteryRules.NoBatteryLabel(s) : null,
+                                    Percent = s.Ok ? s.Percent : -1, Charging = s.Ok && s.Charging, Full = s.Ok && s.Full });
+        surface.SetBitmap(Skin.Overlay(rows));
         PlaceWindow();
     }
 
     void PlaceWindow()
     {
-        Rectangle wa = Screen.PrimaryScreen.WorkingArea;
-        const int m = 12;
-        int x = corner.EndsWith("L") ? wa.Left + m : wa.Right - Width - m;
-        int y = corner.StartsWith("B") ? wa.Bottom - Height - m : wa.Top + m;
-        Location = new Point(x, y);
+        Rectangle wa = PixelScale.WorkArea;
+        int m = Skin.Margin;
+        int x = corner.EndsWith("L") ? wa.Left + m : wa.Right - Skin.OverlayW - m;
+        int y = corner.StartsWith("B") ? wa.Bottom - OverlayH - m : wa.Top + m;
+        surface.Present(Handle, x, y, Skin.OverlayAlpha);
     }
 
-    static Color LevelColor(BatteryState s)
+    // Relê a tela principal (trocou do monitor para a TV, mudou a resolução ou a escala) e redesenha se algo mudou
+    void RefreshScale(bool force)
     {
-        if (s.Charging || s.Full) return Color.FromArgb(80, 170, 255);
-        if (s.Percent > 50) return Color.FromArgb(90, 210, 110);
-        if (s.Percent > 20) return Color.FromArgb(240, 190, 60);
-        return Color.FromArgb(240, 80, 70);
+        int dpi = PixelScale.Dpi;
+        if (!PixelScale.Refresh(sizeMode) && !force) return;
+        if (dpi != PixelScale.Dpi) RebuildMenu(); // a letra do menu acompanha a escala da tela nova
+        if (current.Count > 0 || Visible) UpdateVisuals(); else UpdateTray();
+        ToastWindow.RefreshAll();
     }
 
-    protected override void OnPaint(PaintEventArgs e)
+    void SetStyle(bool legacy)
     {
-        var g = e.Graphics;
-        g.SmoothingMode = SmoothingMode.AntiAlias;
-        g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
-        using (var tagFont = new Font("Segoe UI Semibold", 8f))
-        using (var tagFontSmall = new Font("Segoe UI Semibold", 6.75f)) // "XBOX" (4 letras) não pode encostar no ícone
-        using (var pctFont = new Font("Segoe UI Semibold", 11f))
-        using (var tagBrush = new SolidBrush(Color.FromArgb(150, 155, 165)))
-        using (var white = new SolidBrush(Color.White))
-        using (var outline = new Pen(Color.FromArgb(220, 220, 225), 1.6f))
-        using (var tipBrush = new SolidBrush(Color.FromArgb(220, 220, 225)))
-        using (var sep = new Pen(Color.FromArgb(30, 255, 255, 255)))
-        {
-            var left = new StringFormat { LineAlignment = StringAlignment.Center };
-            var right = new StringFormat { Alignment = StringAlignment.Far, LineAlignment = StringAlignment.Center };
-            for (int i = 0; i < lines.Count; i++)
-            {
-                BatteryState s = lines[i];
-                int y = i * LineH;
-                if (i > 0) g.DrawLine(sep, 10, y, Width - 10, y);
-
-                g.DrawString(s.Tag, s.Tag.Length > 3 ? tagFontSmall : tagFont, tagBrush, new RectangleF(s.Tag.Length > 3 ? 7 : 9, y, 32, LineH), left);
-
-                if (s.Ok && !BatteryRules.ShowsBattery(s))
-                {
-                    // sem informação de bateria (ex.: Xbox no cabo): texto no lugar do ícone e da porcentagem
-                    using (var modeFont = new Font("Segoe UI Semibold", 9f))
-                    using (var modeBrush = new SolidBrush(Color.FromArgb(200, 205, 215)))
-                        g.DrawString(BatteryRules.NoBatteryLabel(s), modeFont, modeBrush, new RectangleF(40, y, Width - 48, LineH), right);
-                    continue;
-                }
-
-                var body = new Rectangle(38, y + 9, 30, 14);
-                using (var bp = Rounded(body, 3)) g.DrawPath(outline, bp);
-                g.FillRectangle(tipBrush, 69, y + 13, 2, 6);
-                if (s.Ok)
-                {
-                    int fill = (int)Math.Round((body.Width - 4) * Math.Max(0, Math.Min(100, s.Percent)) / 100.0);
-                    if (fill > 0) using (var fb = new SolidBrush(LevelColor(s))) g.FillRectangle(fb, body.X + 2, body.Y + 2, fill, body.Height - 3);
-                    if (s.Charging)
-                    {
-                        float bx = 0, by = y;
-                        var bolt = new PointF[] { new PointF(bx + 55, by + 10), new PointF(bx + 48, by + 17), new PointF(bx + 52.5f, by + 17),
-                                                  new PointF(bx + 50, by + 23), new PointF(bx + 57, by + 15), new PointF(bx + 52.5f, by + 15) };
-                        g.FillPolygon(white, bolt);
-                    }
-                }
-                g.DrawString(s.Ok ? s.Percent + "%" : "?", pctFont, white, new RectangleF(72, y, Width - 80, LineH), right);
-            }
-        }
+        Skin.Legacy = legacy;
+        Save("Style", legacy ? Skin.LegacyStyle : Skin.EightBit);
+        ToastWindow.CloseAll();
+        miStyle8.Checked = !legacy; miStyleLegacy.Checked = legacy;
+        RefreshScale(true);
+        ShowSample();
     }
 
-    static GraphicsPath Rounded(Rectangle r, int rad)
+    void SetSize(int mode)
     {
-        var p = new GraphicsPath();
-        int d = rad * 2;
-        p.AddArc(r.X, r.Y, d, d, 180, 90);
-        p.AddArc(r.Right - d, r.Y, d, d, 270, 90);
-        p.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
-        p.AddArc(r.X, r.Bottom - d, d, d, 90, 90);
-        p.CloseFigure();
-        return p;
+        sizeMode = mode;
+        Save("Size", mode);
+        for (int i = 0; i < sizeItems.Length; i++) sizeItems[i].Checked = i == mode;
+        RefreshScale(true);
+        ShowSample();
     }
+
+    // Amostra do visual ao trocar, para ver o resultado mesmo sem controle conectado
+    void ShowSample()
+    {
+        ToastWindow.ShowToast(PixelIcon.Pad, Tone.Blue, Texts.Connected("DualSense"), "via Bluetooth", 65, false, corner, "sample");
+    }
+
+    void SetSoundStyle(bool legacy)
+    {
+        SoundFx.Legacy = legacy;
+        Save("SoundStyle", legacy ? 1 : 0);
+        miSound8.Checked = !legacy; miSoundLegacy.Checked = legacy;
+        if (!mute) SoundFx.Play(Sfx.Connect); // amostra ao trocar
+    }
+
+    ToolStripMenuItem miStyle8, miStyleLegacy, miSound8, miSoundLegacy;
+    ToolStripMenuItem[] sizeItems;
 
     // =====================================================================================
     //  Bandeja
@@ -788,6 +791,23 @@ public class OverlayForm : Form
         ov.DropDownItems.Add(miOnlyLow);
         ov.DropDownItems.Add(miForceLow);
         ov.DropDownItems.Add(new ToolStripSeparator());
+        var style = new ToolStripMenuItem("Visual");
+        miStyle8 = new ToolStripMenuItem(Lang.T("8-bit (padrão)", "8-bit (default)"), null, (s, e) => SetStyle(false)) { Checked = !Skin.Legacy };
+        miStyleLegacy = new ToolStripMenuItem(Lang.T("Legacy (o visual clássico)", "Legacy (the classic look)"), null, (s, e) => SetStyle(true)) { Checked = Skin.Legacy };
+        style.DropDownItems.Add(miStyle8);
+        style.DropDownItems.Add(miStyleLegacy);
+        var size = new ToolStripMenuItem(Lang.T("Tamanho", "Size"));
+        sizeItems = new[]
+        {
+            new ToolStripMenuItem(Lang.T("Automático, pela tela (padrão)", "Automatic, by screen (default)"), null, (s, e) => SetSize(PixelScale.Auto)),
+            new ToolStripMenuItem("Full HD", null, (s, e) => SetSize(PixelScale.FullHD)),
+            new ToolStripMenuItem("Quad HD", null, (s, e) => SetSize(PixelScale.QuadHD)),
+            new ToolStripMenuItem("4K", null, (s, e) => SetSize(PixelScale.UltraHD)),
+        };
+        for (int i = 0; i < sizeItems.Length; i++) sizeItems[i].Checked = i == sizeMode;
+        size.DropDownItems.AddRange(sizeItems);
+        ov.DropDownItems.Add(style);
+        ov.DropDownItems.Add(size);
         ov.DropDownItems.Add(pos);
         ov.DropDownItems.Add(scale);
         menu.Items.Add(ov);
@@ -803,10 +823,16 @@ public class OverlayForm : Form
             sounds = !sounds; miSounds.Checked = sounds; Save("Sounds", sounds ? 1 : 0);
             if (sounds && !mute) SoundFx.Play(Sfx.Show); // amostra ao ligar
         }) { Checked = sounds };
+        var soundStyle = new ToolStripMenuItem(Lang.T("Estilo dos sons", "Sound style"));
+        miSound8 = new ToolStripMenuItem(Lang.T("8-bit (padrão)", "8-bit (default)"), null, (s, e) => SetSoundStyle(false)) { Checked = !SoundFx.Legacy };
+        miSoundLegacy = new ToolStripMenuItem(Lang.T("Legacy (os sons clássicos)", "Legacy (the classic sounds)"), null, (s, e) => SetSoundStyle(true)) { Checked = SoundFx.Legacy };
+        soundStyle.DropDownItems.Add(miSound8);
+        soundStyle.DropDownItems.Add(miSoundLegacy);
         var miStartNotice = new ToolStripMenuItem(Lang.T("Aviso ao iniciar com o Windows", "Notice when starting with Windows")) { Checked = startupNotice };
         miStartNotice.Click += (s, e) => { startupNotice = !startupNotice; miStartNotice.Checked = startupNotice; Save("StartupNotice", startupNotice ? 1 : 0); };
         nt.DropDownItems.Add(miNotify);
         nt.DropDownItems.Add(miSounds);
+        nt.DropDownItems.Add(soundStyle);
         nt.DropDownItems.Add(miStartNotice);
         nt.DropDownItems.Add(new ToolStripSeparator());
         nt.DropDownItems.Add(new ToolStripMenuItem(Lang.T("Testar notificações", "Test notifications"), null, (s, e) => DemoToasts()));
@@ -814,11 +840,24 @@ public class OverlayForm : Form
 
         // ---- Controle ----
         var ct = new ToolStripMenuItem(Lang.T("Controle", "Controller"));
-        miBtn = new ToolStripMenuItem(Lang.T("Atalho no controle (Mute no PS5 · L3+R3 no PS4 e Xbox)", "Controller shortcut (Mute on PS5 · L3+R3 on PS4 and Xbox)"), null, (s, e) =>
+        miBtn = new ToolStripMenuItem(ShortcutMenuText(), null, (s, e) =>
         {
             btnToggle = !btnToggle; miBtn.Checked = btnToggle; Save("MuteToggle", btnToggle ? 1 : 0);
         }) { Checked = btnToggle };
         ct.DropDownItems.Add(miBtn);
+        // PS4 e Xbox: alguns jogos usam L3+R3, então os botões podem ser trocados
+        var combo = new ToolStripMenuItem(Lang.T("Botões do atalho no PS4 e Xbox", "Shortcut buttons on PS4 and Xbox"));
+        comboItems = new ToolStripMenuItem[Shortcut.Count];
+        for (int i = 0; i < Shortcut.Count; i++)
+        {
+            int c = i;
+            comboItems[i] = new ToolStripMenuItem(Shortcut.MenuName(i) + (i == Shortcut.Sticks ? Lang.T(" (padrão)", " (default)") : ""), null, (s, e) => SetShortcut(c, Shortcut.Hold)) { Checked = Shortcut.Combo == i };
+            combo.DropDownItems.Add(comboItems[i]);
+        }
+        miHold = new ToolStripMenuItem(Lang.T("Segurar por 1 segundo", "Hold for 1 second"), null, (s, e) => SetShortcut(Shortcut.Combo, !Shortcut.Hold)) { Checked = Shortcut.Hold };
+        combo.DropDownItems.Add(new ToolStripSeparator());
+        combo.DropDownItems.Add(miHold);
+        ct.DropDownItems.Add(combo);
         ct.DropDownItems.Add(new ToolStripMenuItem(Lang.T("Procurar controles agora", "Search for controllers now"), null, (s, e) => Scan()));
         menu.Items.Add(ct);
 
@@ -852,7 +891,39 @@ public class OverlayForm : Form
         menu.Items.Add(miStartup);
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(new ToolStripMenuItem(Lang.T("Sair", "Exit"), null, (s, e) => { tray.Visible = false; Application.Exit(); }));
+        Font scaled = MenuFont(PixelScale.Dpi, startDpi);
+        if (scaled != null) ApplyFont(menu, scaled);
         return menu;
+    }
+
+    void RebuildMenu()
+    {
+        ContextMenuStrip old = tray.ContextMenuStrip;
+        tray.ContextMenuStrip = BuildMenu();
+        if (old != null) BeginInvoke(new Action(old.Dispose)); // o menu antigo pode ainda estar fechando
+    }
+
+    // O Windows Forms usa para sempre a escala de quando o programa abriu. Se a tela principal mudou depois (monitor
+    // a 100% -> TV a 300%), a letra do menu é recalculada para a escala nova.
+    static readonly int startDpi = StartDpi();
+    static int StartDpi() { using (Graphics g = Graphics.FromHwnd(IntPtr.Zero)) return (int)g.DpiX; }
+
+    public static Font MenuFont(int dpi, int initialDpi)
+    {
+        if (dpi == initialDpi) return null; // a letra normal já está certa
+        Font f = SystemFonts.MenuFont;
+        return new Font(f.FontFamily, f.SizeInPoints * dpi / 72f, f.Style, GraphicsUnit.Pixel);
+    }
+
+    static void ApplyFont(ToolStripDropDown menu, Font font)
+    {
+        menu.Font = font;
+        foreach (ToolStripItem it in menu.Items)
+        {
+            it.Font = font;
+            var mi = it as ToolStripMenuItem;
+            if (mi != null && mi.HasDropDownItems) ApplyFont(mi.DropDown, font);
+        }
     }
 
     // Troca o idioma na hora: salva, remonta o menu e atualiza o overlay e a dica do ícone
@@ -860,12 +931,9 @@ public class OverlayForm : Form
     {
         Lang.Apply(code);
         Save("Language", Lang.Code);
-        ContextMenuStrip old = tray.ContextMenuStrip;
-        tray.ContextMenuStrip = BuildMenu();
-        if (old != null) BeginInvoke(new Action(old.Dispose)); // o menu antigo ainda está fechando
+        RebuildMenu();
         UpdateVisuals();
-        ToastWindow.ShowToast("", AccentBlue, Lang.T("Idioma: Português (Brasil)", "Language: English"),
-            Lang.T("Os textos do programa mudaram", "The program's texts have changed"), -1, false, corner, "toggle");
+        ToastWindow.ShowToast(PixelIcon.Text, Tone.Blue, Texts.Language, Texts.LanguageSub, -1, false, corner, "toggle");
     }
 
     void UpdateTray()
@@ -884,8 +952,8 @@ public class OverlayForm : Form
         tray.Text = tip.Length > 63 ? tip.Substring(0, 63) : tip;
 
         // Ícone: controle + barra de bateria do controle MAIS descarregado (cor do nível). Segue o tema da barra de tarefas.
-        int size = Math.Max(16, SystemInformation.SmallIconSize.Width);
-        using (Bitmap bmp = TrayIcon.Draw(size, lowest != null ? lowest.Percent : -1, lowest != null ? LevelColor(lowest) : Color.Gray, TrayIcon.TaskbarIsLight()))
+        int size = PixelScale.TrayIconSize;
+        using (Bitmap bmp = TrayIcon.Draw(size, lowest != null ? lowest.Percent : -1, lowest != null ? Skin.Level(lowest.Percent, lowest.Charging || lowest.Full) : Color.Gray, TrayIcon.TaskbarIsLight()))
         {
             IntPtr h = bmp.GetHicon();
             var old = tray.Icon;
@@ -901,6 +969,7 @@ public class OverlayForm : Form
     protected override void Dispose(bool disposing)
     {
         if (disposing) SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
+        if (disposing) surface.Dispose();
         base.Dispose(disposing);
     }
 
@@ -929,14 +998,14 @@ public class OverlayForm : Form
     {
         var steps = new Action[]
         {
-            () => { ToastWindow.ShowToast(ToastWindow.GlyphGamepad, AccentBlue, "DualSense" + Lang.T(" conectado", " connected"), "via Bluetooth", 65, false, corner); PlaySfx(Sfx.Connect); },
-            () => { ToastWindow.ShowToast(ToastWindow.GlyphGamepad, AccentBlue, "DualShock 4" + Lang.T(" conectado", " connected"), "via Bluetooth", 45, false, corner); PlaySfx(Sfx.Connect); },
-            () => { ToastWindow.ShowToast(ToastWindow.GlyphGamepad, AccentBlue, "Xbox Series" + Lang.T(" conectado", " connected"), "via USB  ·  USB mode", -1, false, corner); PlaySfx(Sfx.Connect); },
-            () => { ToastWindow.ShowToast(ToastWindow.GlyphBolt, AccentGreen, Lang.T("Carregando", "Charging"), "DualShock 4" + Lang.T("  ·  cabo conectado", "  ·  cable connected"), 45, true, corner); PlaySfx(Sfx.Charging); },
-            () => { ToastWindow.ShowToast(ToastWindow.GlyphBatteryFull, AccentGreen, Lang.T("Carga completa", "Fully charged"), "DualSense" + Lang.T("  ·  já pode desconectar o cabo", "  ·  you can unplug the cable"), 100, false, corner); PlaySfx(Sfx.Full); },
-            () => { ToastWindow.ShowToast(ToastWindow.GlyphGamepad, AccentAmber, Lang.T("Carregamento parado", "Charging stopped"), "DualSense" + Lang.T("  ·  usando a bateria", "  ·  running on battery"), 95, false, corner); PlaySfx(Sfx.Unplug); },
-            () => { ToastWindow.ShowToast(ToastWindow.GlyphWarning, AccentRed, Lang.T("Bateria muito baixa", "Battery very low"), "DualShock 4" + Lang.T("  ·  carregue o controle", "  ·  charge the controller"), 5, false, corner); PlaySfx(Sfx.Low); },
-            () => { ToastWindow.ShowToast(ToastWindow.GlyphGamepad, AccentRed, "DualSense" + Lang.T(" desconectado", " disconnected"), Lang.T("Última leitura de bateria: ", "Last battery reading: ") + "95%", -1, false, corner); PlaySfx(Sfx.Disconnect); },
+            () => { ToastWindow.ShowToast(PixelIcon.Pad, Tone.Blue, Texts.Connected("DualSense"), "via Bluetooth", 65, false, corner); PlaySfx(Sfx.Connect); },
+            () => { ToastWindow.ShowToast(PixelIcon.Pad, Tone.Blue, Texts.Connected("DualShock 4"), "via Bluetooth", 45, false, corner); PlaySfx(Sfx.Connect); },
+            () => { ToastWindow.ShowToast(PixelIcon.Pad, Tone.Blue, Texts.Connected("Xbox Series"), "via USB  ·  USB mode", -1, false, corner); PlaySfx(Sfx.Connect); },
+            () => { ToastWindow.ShowToast(PixelIcon.Bolt, Tone.Green, Texts.Charging, Texts.ChargingSub("DualShock 4"), 45, true, corner); PlaySfx(Sfx.Charging); },
+            () => { ToastWindow.ShowToast(PixelIcon.Battery, Tone.Green, Texts.Full, Texts.FullSub("DualSense"), 100, false, corner); PlaySfx(Sfx.Full); },
+            () => { ToastWindow.ShowToast(PixelIcon.Pad, Tone.Amber, Texts.Stopped, Texts.StoppedSub("DualSense"), 95, false, corner); PlaySfx(Sfx.Unplug); },
+            () => { ToastWindow.ShowToast(PixelIcon.Warning, Tone.Red, Texts.Low, Texts.LowSub("DualShock 4"), 5, false, corner); PlaySfx(Sfx.Low); },
+            () => { ToastWindow.ShowToast(PixelIcon.Pad, Tone.Red, Texts.Disconnected("DualSense"), Texts.DisconnectedSub(new BatteryState { Ok = true, Percent = 95 }), -1, false, corner); PlaySfx(Sfx.Disconnect); },
         };
         int i = 0;
         var t = new System.Windows.Forms.Timer { Interval = 1800 };
@@ -962,16 +1031,23 @@ public class OverlayForm : Form
     {
         var steps = new List<Action>();
         for (int i = 0; i < 12; i++) steps.Add(ToggleByButton);
-        steps.Add(() => ToastWindow.ShowToast(ToastWindow.GlyphGamepad, AccentBlue, "Teste A", "sem grupo", 50, false, corner));
-        steps.Add(() => ToastWindow.ShowToast(ToastWindow.GlyphBolt, AccentGreen, "Teste B", "sem grupo", 60, true, corner));
-        steps.Add(() => ToastWindow.ShowToast(ToastWindow.GlyphWarning, AccentRed, "Teste C", "sem grupo", 5, false, corner));
-        steps.Add(() => ToastWindow.ShowToast(ToastWindow.GlyphGamepad, AccentAmber, "Teste D", "sem grupo", 70, false, corner));
-        steps.Add(() => ToastWindow.ShowToast(ToastWindow.GlyphGamepad, AccentGray, "Teste E", "sem grupo", -1, false, corner));
+        steps.Add(() => ToastWindow.ShowToast(PixelIcon.Pad, Tone.Blue, "Teste A", "sem grupo", 50, false, corner));
+        steps.Add(() => ToastWindow.ShowToast(PixelIcon.Bolt, Tone.Green, "Teste B", "sem grupo", 60, true, corner));
+        steps.Add(() => ToastWindow.ShowToast(PixelIcon.Warning, Tone.Red, "Teste C", "sem grupo", 5, false, corner));
+        steps.Add(() => ToastWindow.ShowToast(PixelIcon.Pad, Tone.Amber, "Teste D", "sem grupo", 70, false, corner));
+        steps.Add(() => ToastWindow.ShowToast(PixelIcon.Pad, Tone.Gray, "Teste E", "sem grupo", -1, false, corner));
         for (int i = 0; i < 7; i++) steps.Add(ToggleByButton);
         int n = 0;
         var t = new System.Windows.Forms.Timer { Interval = 130 };
         t.Tick += (s, e) => { if (n < steps.Count) steps[n++](); else t.Dispose(); };
         t.Start();
+    }
+
+    // Valor ausente ou de outro tipo (editado à mão): usa o padrão, em vez de o programa não abrir
+    static int ReadInt(RegistryKey k, string name, int fallback)
+    {
+        object v = k.GetValue(name);
+        return v is int ? (int)v : fallback;
     }
 
     static void Save(string name, object v)
@@ -1059,8 +1135,7 @@ public class OverlayForm : Form
     void StartedWithWindowsToast()
     {
         if (!notify || !startupNotice) return;
-        Card(ToastWindow.GlyphGamepad, AccentBlue, Lang.T("Gamepad Battery Overlay ativo", "Gamepad Battery Overlay is running"),
-            Lang.T("Iniciado com o Windows  ·  ícone na bandeja (setinha ^)", "Started with Windows  ·  tray icon (^ arrow)"), -1, false, "start");
+        Card(PixelIcon.Pad, Tone.Blue, Texts.Started, Texts.StartedSub, -1, false, "start");
         PlaySfx(Sfx.Show);
     }
 
@@ -1099,12 +1174,17 @@ public class OverlayForm : Form
         int rm = Array.IndexOf(args, "--rtss-modo");  // --rtss-modo desligado|tela-cheia|sempre (não salva)
         if (rm >= 0 && rm + 1 < args.Length)
             rtssModeOverride = args[rm + 1] == "sempre" ? RtssAlways : args[rm + 1] == "desligado" ? RtssOff : RtssFullscreenOnly;
+        int vi = Array.IndexOf(args, "--visual");    // --visual 8bit|legacy (não salva)
+        if (vi >= 0 && vi + 1 < args.Length) styleOverride = args[vi + 1] == "legacy" ? Skin.LegacyStyle : Skin.EightBit;
+        int ti = Array.IndexOf(args, "--tamanho");   // --tamanho auto|fullhd|quadhd|4k (não salva)
+        if (ti >= 0 && ti + 1 < args.Length) sizeOverride = Math.Max(0, Array.IndexOf(new[] { "auto", "fullhd", "quadhd", "4k" }, args[ti + 1]));
         int li = Array.IndexOf(args, "--idioma"); // --idioma pt|en: força o idioma só nesta execução (não salva)
         if (li >= 0 && li + 1 < args.Length) langOverride = args[li + 1].ToLowerInvariant();
         int exp = Array.IndexOf(args, "--exportar-sons");
         if (exp >= 0)
         {
-            // salva os efeitos sonoros como .wav e sai (sem abrir o programa)
+            // salva os efeitos sonoros como .wav e sai (sem abrir o programa); com --sons-legacy, os clássicos
+            SoundFx.Legacy = Array.IndexOf(args, "--sons-legacy") >= 0;
             SoundFx.Export(exp + 1 < args.Length ? args[exp + 1] : "sons");
             return;
         }

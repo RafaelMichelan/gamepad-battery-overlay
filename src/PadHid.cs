@@ -9,6 +9,60 @@ using Microsoft.Win32.SafeHandles;
 
 public enum PadModel { DualSense, DualSenseEdge, DualShock4, Xbox }
 
+/// <summary>
+/// Botões do atalho no DualShock 4 e no Xbox (v1.9): alguns jogos usam L3+R3, então dá para trocar na bandeja
+/// (Controle > Botões do atalho) e, se quiser, exigir segurar por 1 segundo. No DualSense é sempre o Mute.
+/// </summary>
+public static class Shortcut
+{
+    public const int Sticks = 0, Menus = 1, ShouldersMenu = 2, Count = 3;
+    public const int HoldMs = 1000;
+
+    public static volatile int Combo = Sticks;
+    public static volatile bool Hold;
+
+    // DualShock 4, buttons[1]: L1 = 01, R1 = 02, Share = 10, Options = 20, L3 = 40, R3 = 80
+    static readonly int[] ps4 = { 0x40 | 0x80, 0x10 | 0x20, 0x01 | 0x02 | 0x10 };
+    // XInput: Menu = 0010, View = 0020, L3 = 0040, R3 = 0080, LB = 0100, RB = 0200
+    static readonly int[] xbox = { 0x0040 | 0x0080, 0x0010 | 0x0020, 0x0100 | 0x0200 | 0x0020 };
+
+    static readonly string[] ps4Names = { "L3+R3", "Share+Options", "L1+R1+Share" };
+    static readonly string[] xboxNames = { "L3+R3", "View+Menu", "LB+RB+View" };
+
+    /// <summary>Número fora da faixa (registro editado à mão) vira o padrão.</summary>
+    public static int Valid(int combo) { return combo >= 0 && combo < Count ? combo : Sticks; }
+
+    public static bool Ps4Pressed(byte buttons1) { int m = ps4[Combo]; return (buttons1 & m) == m; }
+    public static bool XboxPressed(ushort buttons) { int m = xbox[Combo]; return (buttons & m) == m; }
+
+    public static string Ps4Name { get { return ps4Names[Combo]; } }
+    public static string XboxName { get { return xboxNames[Combo]; } }
+    /// <summary>Nome para o menu: "L3+R3" ou, quando os nomes mudam de um controle para o outro, os dois.</summary>
+    public static string MenuName(int combo) { return ps4Names[combo] == xboxNames[combo] ? ps4Names[combo] : ps4Names[combo] + " (PS4) · " + xboxNames[combo] + " (Xbox)"; }
+}
+
+/// <summary>
+/// Decide o instante do atalho: no aperto ou, com holdMs, depois de segurar esse tempo. Dispara uma vez por aperto,
+/// e ignora o que já estava apertado quando o controle conectou.
+/// </summary>
+public class PressDetector
+{
+    bool last = true, fired = true;
+    long since;
+
+    /// <summary>Este pacote muda alguma coisa? (evita conferir o CRC de pacotes sem novidade)</summary>
+    public bool Pending(bool pressed, long now, int holdMs) { return pressed != last || (pressed && !fired && now - since >= holdMs); }
+
+    public bool Update(bool pressed, long now, int holdMs)
+    {
+        if (!pressed) { last = false; fired = false; return false; }
+        if (!last) { last = true; since = now; }
+        if (fired || now - since < holdMs) return false;
+        fired = true;
+        return true;
+    }
+}
+
 /// <summary>Um controle encontrado e o layout dos relatórios dele.</summary>
 public class PadDevice
 {
@@ -29,7 +83,7 @@ public class PadDevice
     public int BatteryIndex { get { return Base + (IsDS4 ? 29 : 52); } }
     public int TimestampIndex { get { return Base + (IsDS4 ? 9 : 27); } }
     public int MinLength { get { return Bluetooth ? 78 : 64; } }
-    public string ToggleName { get { return IsDS4 ? "L3+R3" : "Mute"; } }
+    public string ToggleName { get { return IsDS4 ? Shortcut.Ps4Name : "Mute"; } }
 }
 
 public class BatteryState
@@ -332,10 +386,10 @@ public static class PadHid
         return s;
     }
 
-    /// <summary>Atalho de mostrar/ocultar: Mute no DualSense, L3+R3 no DualShock 4.</summary>
+    /// <summary>Atalho de mostrar/ocultar: Mute no DualSense; no DualShock 4, os botões escolhidos na bandeja (Shortcut).</summary>
     public static bool TogglePressed(PadDevice d, byte[] buf)
     {
-        if (d.IsDS4) return (buf[d.Base + 5] & 0xC0) == 0xC0;   // buttons[1]: L3 = 0x40, R3 = 0x80
+        if (d.IsDS4) return Shortcut.Ps4Pressed(buf[d.Base + 5]);   // buttons[1]
         return (buf[d.Base + 9] & 0x04) != 0;                   // buttons[2]: Mute = 0x04
     }
 

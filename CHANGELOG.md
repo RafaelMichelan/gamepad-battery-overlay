@@ -2,6 +2,29 @@
 
 Todas as mudanças importantes deste projeto ficam registradas aqui.
 
+## [1.9] - 2026-12-14
+
+### Adicionado
+- **Visual novo em estilo 8-bit**, agora o padrão: fonte, ícones, overlay e avisos desenhados pixel a pixel (`src/PixelArt.cs`, arte própria do projeto), em painel escuro. No overlay, a bateria tem 5 blocos e o raio fica ao lado dela quando está carregando. Os avisos têm uma faixa com a cor do aviso e uma barra de 20 blocos.
+- **Visual "Legacy"**: a aparência clássica (até a v1.8) continua como opção em bandeja > Overlay > **Visual**. Foi remasterizada para Quad HD e 4K: é redesenhada em cada tamanho, e não esticada (`src/LegacyArt.cs`).
+- **Tamanhos Full HD, Quad HD e 4K** em bandeja > Overlay > **Tamanho**: *Automático, pela tela (padrão)* / *Full HD* / *Quad HD* / *4K*.
+  - 8-bit: ampliação por número inteiro (2x / 3x / 4x), sem suavizar, para os pixels ficarem quadrados e nítidos. Legacy: 1x / 1,33x / 2x.
+  - No automático vale o lado menor da tela principal (serve para ultrawide e monitor em pé). O programa acompanha sozinho a troca de tela, de resolução ou de escala, e redesenha o overlay e os avisos que estiverem na tela.
+- **Sons clássicos de volta como opção** (os da v1.2 à v1.7.1): bandeja > Notificações > **Estilo dos sons**: *8-bit (padrão)* / *Legacy*. A escolha não depende do visual (`src/LegacySounds.cs`).
+- **Botões do atalho no PS4 e no Xbox podem ser trocados** (pedido do usuário: alguns jogos usam L3+R3), em bandeja > Controle > **Botões do atalho no PS4 e Xbox**: *L3+R3 (padrão)* / *Share+Options · View+Menu* / *L1+R1+Share · LB+RB+View*, mais *Segurar por 1 segundo*. Salvo em `ShortcutCombo` e `ShortcutHold`. No DualSense continua o Mute.
+- As três escolhas de visual, tamanho e sons ficam salvas no registro: `Style` (0 = 8-bit, 1 = Legacy), `Size` (0 = automático, 1 = Full HD, 2 = Quad HD, 3 = 4K) e `SoundStyle` (0 = 8-bit, 1 = Legacy). Ao trocar o visual ou o tamanho aparece um aviso de amostra; ao trocar os sons, toca uma amostra.
+- Argumentos de teste `--visual 8bit|legacy` e `--tamanho auto|fullhd|quadhd|4k` (valem só nesta execução, não são salvos) e `--sons-legacy`, usado com `--exportar-sons <pasta>` para exportar os sons clássicos.
+- Testes P1 a P4 (tamanhos, textos, estados e nitidez da arte), U10 (sons Legacy), U11 e U12 (botões do atalho e segurar), A20 (os 2 visuais nos 3 tamanhos), A21 (escala do Windows) e A22 (configuração estragada no registro), e itens manuais M37 a M41.
+
+### Alterado
+- **Compatível com a escala do Windows** (`PerMonitorV2`, em `assets/app.manifest`, embutido pelo `compilar.bat` com `/win32manifest`): o Windows não estica mais o programa em telas com escala acima de 100%, o que deixava tudo borrado. Testado pelo usuário numa TV 4K; ainda não numa tela Quad HD.
+- As frases dos avisos são mais curtas no visual 8-bit, com a mesma informação; o Legacy mantém as de sempre (`src/Texts.cs`).
+- O overlay passou a usar transparência por pixel, como os avisos já usavam (`src/LayeredSurface.cs`). `src/Skin.cs` escolhe o visual, e `src/PixelScale.cs`, o tamanho.
+
+### Corrigido
+- **Ícone da bandeja** nítido e no tamanho certo em escalas de 200% ou mais: o desenho é ampliado por número inteiro. Antes ficaria pequeno no meio do espaço.
+- Valor de tipo errado no registro (editado à mão) não impede mais o programa de abrir: vale o padrão.
+
 ## [1.8] - 2026-12-14
 
 ### Alterado

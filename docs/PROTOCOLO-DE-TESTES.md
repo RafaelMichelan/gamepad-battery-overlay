@@ -37,7 +37,11 @@ Para os testes de hardware, **deixe os controles ligados e parados**. Sem contro
 | X3 | Regra **"USB mode"**: sem informação de bateria mostra o texto e **nunca** é crítico/baixo; Xbox BT com 5% é crítico; PS com 0% continua crítico | casos fixos |
 | X4 | Nomes dos modelos Xbox pelo PID | casos fixos |
 | L1 | Idioma: `Apply("en")`/`Apply("pt")` trocam os textos ("sem info"/"no info", "Controle Xbox"/"Xbox controller"); código inválido usa o idioma do Windows | casos fixos |
-| T1 | Ícone da bandeja: tamanho 16/20/24 px, barra cheia em 100%, vazia em 0%, pelo menos 1 px acima de 0%, metade em 50%, controle claro/escuro conforme o tema, apagado sem controle | desenho gerado |
+| P1 | Tamanho pela tela: 2x em Full HD (e menores), 3x em Quad HD, 4x em 4K, inclusive ultrawide e monitor em pé; a opção manual vale sempre | casos fixos |
+| P2 | **Todos os textos** dos avisos, em português e inglês e com qualquer controle, cabem inteiros no visual 8-bit, e a fonte tem todas as letras | textos do programa |
+| P3 | Cada estado do overlay (níveis, carregando, completa, "?", USB mode) tem uma imagem diferente, nos 2 visuais e 3 tamanhos; o Legacy em Full HD mantém as medidas de sempre | desenho gerado |
+| P4 | Arte 8-bit nítida: cada pixel vira um quadrado exato; blocos acesos conforme a % | desenho gerado |
+| T1 | Ícone da bandeja: tamanho 16 a 64 px (de 32 em diante, o desenho ampliado por inteiro), barra cheia em 100%, vazia em 0%, pelo menos 1 px acima de 0%, metade em 50%, controle claro/escuro conforme o tema, apagado sem controle | desenho gerado |
 | T2 | `assets\icone.ico` válido (16 a 256 px) e embutido no .exe | arquivo e .exe |
 | X5 | Atalho do Xbox: L3+R3 **juntos** dispara; L3 ou R3 sozinhos **não** | botões sintéticos |
 | R1 | RivaTuner: texto igual ao overlay (`PS5 75%` com a cor do nível, `+` carregando, USB mode, aviso numa segunda linha, vazio com o overlay oculto) | casos fixos |
@@ -46,8 +50,11 @@ Para os testes de hardware, **deixe os controles ligados e parados**. Sem contro
 | S1 | Iniciar com o Windows (chaves de teste no registro): não cria sem querer, recria a entrada que sumiu, corrige caminho antigo, não mexe na entrada certa, respeita a desativação do Gerenciador de Tarefas, marcar reativa, desmarcar tira tudo | registro de teste |
 | S2 | Reconhece "aberto com o Windows" pela marca `--inicio-windows` **ou** por abrir até 3 min depois da área de trabalho (ou 5 min depois de o PC ligar); aberto à mão depois disso não conta | casos fixos |
 | G1 | Nome novo: as configurações e o "Iniciar com o Windows" migram do nome antigo, mantendo o tipo dos valores, uma vez só e sem sobrescrever | chaves de teste no registro |
+| U11 | Botões do atalho (PS4 e Xbox): só a combinação escolhida dispara, e inteira; o Mute do PS5 não muda | pacotes sintéticos |
+| U12 | Segurar por 1 s: dispara uma vez e só depois de 1 s; soltar antes não dispara | casos fixos |
 | U7 | Os 8 efeitos sonoros: WAV válido (cabeçalho bate com o conteúdo), de 0,1 a 1,5 s, pico entre -30 e -15 dBFS e sem estalo no fim | sons gerados |
 | U9 | Sons em estilo 8-bit: ondas em degraus, centradas no zero, os 8 diferentes; conectar/mostrar sobem e desconectar/ocultar descem | sons gerados |
+| U10 | Sons Legacy iguais, byte a byte, aos clássicos da v1.7.1 | sons gerados |
 | H1 | Para cada controle conectado: MAC lido (12 dígitos hex) | controle real |
 | H2 | ≥ 90% dos relatórios completos e com CRC válido | 300 pacotes |
 | H3 | Relógio interno do controle avançando (dados novos, não repetidos) | 300 pacotes |
@@ -64,7 +71,7 @@ Para os testes de hardware, **deixe os controles ligados e parados**. Sem contro
 | A7 | **Rajada**: 19 apertos do atalho e 5 avisos seguidos, sem nada sobreposto por mais de 400 ms e com no máximo 4 (+1 saindo) notificações | `--teste-rajada` |
 | A8 | "Testar notificações" roda inteiro sem sobrepor e sem travar | `--demo` |
 | A9 | Bateria abaixo de 10% aparece **mesmo com o overlay oculto** | `--teste-bateria-baixa` |
-| A10 | `--exportar-sons` gera os 8 arquivos .wav e sai | pasta temporária |
+| A10 | `--exportar-sons` gera os 8 arquivos .wav e sai, e com `--sons-legacy` gera os clássicos | pasta temporária |
 | A15 | O programa aberto com `--rtss-modo sempre` escreve no RivaTuner simulado os controles conectados | `--rtss-mapa` |
 | A16 | Aberto com `--inicio-windows` (como o Windows abre): mostra o aviso "ativo" e anota "aberto pelo Windows" no registro de inicializações | `--inicio-windows` |
 | A17 | Com o overlay **oculto**, um DualSense simulado completa a carga e o aviso "Carga completa" aparece | `--teste-carga-completa` |
@@ -74,6 +81,9 @@ Para os testes de hardware, **deixe os controles ligados e parados**. Sem contro
 | A12 | Xbox no cabo simulado **não** entra no alerta obrigatório: altura igual à do A9 | `--teste-xbox-usb --teste-bateria-baixa` |
 | A18 | **"Mostrar overlay" fica salvo**: ocultar e mostrar, pelo menu e pelo atalho, continua igual depois de fechar (à força) e abrir | `--config`, `--teste-ocultar` |
 | A19 | Com todas as opções da bandeja diferentes do padrão, fechar e abrir duas vezes não muda nenhuma, e o overlay abre no canto salvo | `--config` |
+| A20 | Os 2 visuais em Full HD, Quad HD e 4K: overlay no tamanho e no canto certos, avisos sem cobrir o overlay nem sair da tela | `--visual`, `--tamanho`, `--demo` |
+| A21 | O programa é compatível com a escala do Windows (por monitor), para não ser esticado e borrado em 4K | processo |
+| A22 | Valores de tipo errado ou fora da faixa no registro: o programa abre com o padrão | `--config` |
 | D1 | A mesma versão no Leia-me, no README, no CHANGELOG e no modelo de issue | texto dos arquivos |
 | D2 | Arquivos obrigatórios do repositório presentes | arquivos |
 
@@ -93,6 +103,8 @@ Só servem para testes, não para uso normal:
 - `--config <nome>` usa `HKCU\Software\<nome>` no lugar das configurações de verdade.
 - `--overlay-visivel` começa com o overlay visível e não salva o mostrar/ocultar. Os testes de janela usam, para não dependerem da escolha do usuário. Os modos `--teste-rajada`, `--teste-bateria-baixa` e `--teste-carga-completa` também não salvam.
 - `--teste-ocultar menu|atalho` clica em "Mostrar overlay" ou aperta o atalho uma vez, 1,5 s depois de abrir.
+- `--visual 8bit|legacy` e `--tamanho auto|fullhd|quadhd|4k` valem só nesta execução (não salvam).
+- `--sons-legacy`, junto com `--exportar-sons`, exporta os sons clássicos.
 - `--mudo` não toca nenhum som.
 - `--exportar-sons <pasta>` salva os efeitos sonoros como .wav e sai.
 
@@ -140,6 +152,11 @@ Rode os itens que tenham relação com o que foi alterado. Antes de publicar uma
 | M34 | RivaTuner aberto, jogo em tela cheia com as otimizações de tela inteira **ligadas** (ex.: RE Revelations sem marcar a opção) e um jogo DX12 (ex.: RE4 Remake) | Aparece o **overlay normal** (janela), não o texto do RivaTuner. ✅ v1.7.1: *RE Revelations* (DX9) com as otimizações ligadas mostrou o overlay normal; desligadas, o RivaTuner |
 | M35 | Abrir o menu da bandeja e passar por todos os grupos (Overlay, Notificações, Controle, RivaTuner, Idioma), em português e em inglês | Tudo no lugar, sem texto cortado; desmarcar "Aviso ao iniciar com o Windows" e reiniciar o PC: o programa abre sem o aviso |
 | M36 | Bandeja: desmarcar **Mostrar overlay**, Sair e abrir o programa de novo (e, se quiser, reiniciar o PC) | O overlay continua oculto e o item continua desmarcado. Marcar, sair e abrir: volta visível |
+| M37 | Bandeja > Overlay > **Visual**: trocar entre 8-bit e Legacy, com um controle ligado | O overlay muda na hora, aparece um aviso de amostra no visual escolhido, e a escolha continua depois de Sair e abrir |
+| M38 | Bandeja > Overlay > **Tamanho**: passar por Full HD, Quad HD e 4K e voltar ao Automático | O overlay e o aviso de amostra mudam de tamanho na hora, nítidos, sempre no canto escolhido |
+| M39 | Com o programa aberto, trocar do monitor Full HD para a **TV 4K** (e de volta) | Em até 2 s o overlay se ajusta sozinho (Automático), nítido, no canto certo; o ícone da bandeja continua nítido e o menu legível ✅ v1.9: usuário testou na TV 4K e aprovou |
+| M40 | Bandeja > Notificações > **Estilo dos sons**: trocar entre 8-bit e Legacy | Toca uma amostra do estilo escolhido; "Testar notificações" usa o mesmo estilo, e a escolha continua depois de Sair e abrir |
+| M41 | Bandeja > Controle > **Botões do atalho no PS4 e Xbox**: testar cada combinação no DS4 e no Xbox, e depois com **Segurar por 1 segundo** | Só a combinação escolhida funciona (L3+R3 para de funcionar quando outra está marcada). Com "segurar", um toque rápido não faz nada. O Mute do DualSense continua igual. A escolha continua depois de Sair e abrir |
 
 ---
 
@@ -163,6 +180,10 @@ Rode os itens que tenham relação com o que foi alterado. Antes de publicar uma
 | 15 | 1.7.1 (dev) | O aviso de "aberto com o Windows" não apareceu no boot: a entrada chegou sem a marca `--inicio-windows` (algo a reescreveu) e a gravação do registro de inicializações falhou calada (achado no teste real do usuário) | S2, M15 |
 | 16 | 1.7.1 | **"Mostrar overlay" não ficava salvo**: era a única opção da bandeja guardada só na memória, e o overlay voltava visível a cada abertura (relatado pelo usuário) | A18, A19, M36 |
 | 17 | 1.8 (dev) | O teste A16 olhava só até 7 s, mas o aviso de "ativo" sai aos 8 s: com um controle ligado, passava por causa do aviso de "conectado"; sem controle, falhava (achado pela suíte) | A16 agora olha aos 10 s |
+| 18 | 1.8 | O programa não avisava ao Windows que entende a escala da tela: numa tela 4K com escala acima de 100% ele seria esticado e sairia borrado (achado na investigação da v1.9) | A21, M39 |
+| 19 | 1.8 | O ícone da bandeja ficaria pequeno no meio do espaço com a escala do Windows em 200% ou mais (achado na investigação da v1.9) | T1, M39 |
+| 20 | 1.9 (dev) | Ao trocar do monitor (100%) para a TV (300%) com o programa aberto, a letra do menu da bandeja ficaria minúscula, porque o Windows Forms guarda a escala da abertura (achado na revisão do código) | M39 |
+| 21 | 1.9 (dev) | Valor de tipo errado no registro (editado à mão) impedia o programa de abrir (achado na revisão do código) | A22 |
 | 8 | 1.2 (dev) | O WAV gerado gravava **todas** as amostras, mesmo depois do corte do silêncio: o cabeçalho dizia um tamanho e o arquivo tinha outro (WAV malformado e sons com 2 a 3 s) | U7 |
 
 ### Como adicionar um bug novo

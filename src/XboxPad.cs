@@ -180,14 +180,8 @@ public static class XboxHid
     [DllImport("xinput1_4.dll")]
     static extern int XInputGetState(int index, out XINPUT_STATE state);
 
-    public const ushort BTN_LEFT_THUMB = 0x0040, BTN_RIGHT_THUMB = 0x0080;
-
-    /// <summary>Atalho do overlay no Xbox: L3 + R3 (afundar os dois analógicos) juntos, igual ao DualShock 4.</summary>
-    public static bool TogglePressed(ushort buttons)
-    {
-        const ushort both = BTN_LEFT_THUMB | BTN_RIGHT_THUMB;
-        return (buttons & both) == both;
-    }
+    /// <summary>Atalho do overlay no Xbox: os botões escolhidos na bandeja (padrão: L3 + R3 juntos, igual ao DualShock 4).</summary>
+    public static bool TogglePressed(ushort buttons) { return Shortcut.XboxPressed(buttons); }
 
     /// <summary>Posições do XInput ocupadas por um Xbox de verdade (Bluetooth ou USB), sem o 360 virtual.</summary>
     public static int[] RealXboxSlots()

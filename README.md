@@ -2,7 +2,7 @@
 
 # Gamepad Battery Overlay
 
-![versão](https://img.shields.io/badge/vers%C3%A3o-1.8-blue)
+![versão](https://img.shields.io/badge/vers%C3%A3o-1.9-blue)
 ![plataforma](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6)
 ![licença](https://img.shields.io/badge/licen%C3%A7a-PolyForm%20Noncommercial-green)
 ![preço](https://img.shields.io/badge/pre%C3%A7o-gr%C3%A1tis-brightgreen)
@@ -13,7 +13,7 @@
 
 Overlay e notificações de bateria dos controles **DualSense (PS5)**, **DualShock 4 (PS4)** e **Xbox** para Windows, **sem programas de terceiros**: não usa DS4Windows, DSX nem Steam, e não precisa de instalação. A bateria é lida direto do controle com as APIs que já vêm no Windows.
 
-**Autor:** Rafael Gonçalez · **Versão:** 1.8
+**Autor:** Rafael Gonçalez · **Versão:** 1.9
 
 > 🆓 **Programa 100% gratuito. A venda é proibida.** O único lugar oficial para baixar é este GitHub. Se alguém te cobrou por ele, você foi enganado. A licença ([PolyForm Noncommercial 1.0.0](LICENSE)) permite usar, copiar, modificar e compartilhar de graça, mas proíbe vender ou usar comercialmente.
 >
@@ -38,20 +38,30 @@ Overlay e notificações de bateria dos controles **DualSense (PS5)**, **DualSho
 |---|---|---|
 | ![](docs/img/notif-conectado.png) | ![](docs/img/notif-carregando.png) | ![](docs/img/notif-desconectado.png) |
 
+![Visual Legacy](docs/img/legacy.png)
+
+*Visual **Legacy**: a aparência clássica, que continua disponível em bandeja > Overlay > Visual.*
+
+![Tamanhos Full HD, Quad HD e 4K](docs/img/tamanhos.png)
+
+*Os três **tamanhos**: Full HD, Quad HD e 4K. O programa escolhe sozinho pela tela principal, ou você escolhe em bandeja > Overlay > Tamanho.*
+
 ## Funções
 
-- **Overlay da bateria**: uma linha por controle (`PS5 65%`, `PS4 45%`), sempre por cima das outras janelas, com o clique passando através dele. Não aparece no Alt+Tab e não rouba o foco. A cor muda com o nível (verde, amarelo, vermelho; azul com raio quando está carregando).
+- **Visual em estilo 8-bit**: letras, ícones, overlay e avisos feitos de quadradinhos, como nos videogames antigos, num painel escuro. Prefere o clássico? O visual **Legacy** está em bandeja > Overlay > Visual.
+- **Tamanhos para Full HD, Quad HD e 4K**: no automático (padrão) o programa usa o tamanho certo para a tela principal e troca sozinho quando ela muda, como ao passar do monitor para a TV. Também dá para escolher um tamanho fixo. Funciona com a escala do Windows acima de 100% sem ficar borrado (testado numa TV 4K).
+- **Overlay da bateria**: uma linha por controle (`PS5 65%`, `PS4 45%`), sempre por cima das outras janelas, com o clique passando através dele. Não aparece no Alt+Tab e não rouba o foco. A cor muda com o nível (verde, amarelo, vermelho; azul, com um raio ao lado, quando está carregando).
 - **Alerta obrigatório abaixo de 10%**: o controle com bateria crítica aparece na tela mesmo com o overlay oculto, junto com o aviso "Bateria muito baixa". Pode ser desligado na bandeja.
 - **Notificações animadas e empilháveis** quando um controle **conecta**, **desconecta**, **começa a carregar**, **termina de carregar**, **o cabo é retirado** ou **a bateria fica crítica**.
-- **Efeitos sonoros em estilo 8-bit**, discretos, em cada notificação, **sintetizados pelo próprio programa** (sem arquivos de som e sem material de terceiros), e que podem ser desligados na bandeja.
+- **Efeitos sonoros** discretos em cada notificação, em dois estilos à escolha: **8-bit** (padrão) ou **Legacy** (os sons clássicos). São **sintetizados pelo próprio programa** (sem arquivos de som e sem material de terceiros) e podem ser desligados na bandeja.
 - **Detecção instantânea** de conexão e desconexão, usando o aviso de dispositivo do próprio Windows (`WM_DEVICECHANGE`).
 - **Controles Xbox**: no Bluetooth, a bateria vem da mesma informação que as Configurações do Windows mostram (lida a cada 30 s). No cabo USB o Windows não informa a bateria, então a linha mostra **"USB mode"** no lugar do ícone e da %.
 - **Regra para qualquer controle:** com informação de bateria mostra ícone e %; sem informação mostra o texto e **nunca** dispara o alerta de bateria baixa.
 - **Dentro do jogo pelo RivaTuner (opcional):** com o RivaTuner (RTSS) aberto, a bateria e os avisos aparecem dentro do jogo, igual ao overlay da Steam, inclusive em tela cheia exclusiva. O programa só envia o texto pelo canal oficial do RivaTuner (o mesmo do HWiNFO e do AIDA64) e não injeta nada no jogo. Padrão: só quando o jogo esconde o overlay de verdade (posse exclusiva da tela); jogos em tela cheia em que o overlay aparece continuam com o overlay normal.
-- **Atalho no controle** para mostrar e ocultar o overlay: **Mute** no DualSense, **L3+R3** no DualShock 4 e no Xbox.
+- **Atalho no controle** para mostrar e ocultar o overlay: **Mute** no DualSense, **L3+R3** no DualShock 4 e no Xbox. Se o jogo usa L3+R3, dá para trocar por Share+Options (View+Menu) ou L1+R1+Share (LB+RB+View), e exigir segurar por 1 segundo.
 - **Vários controles ao mesmo tempo.** O mesmo controle ligado por USB e Bluetooth ao mesmo tempo aparece uma vez só, porque o programa identifica cada controle pelo MAC.
 - **Português e inglês**: o idioma é escolhido no menu da bandeja (*Idioma / Language*) e troca na hora. Na primeira vez segue o idioma do Windows. Guia em inglês: [ReadMe.txt](ReadMe.txt).
-- **Ícone na bandeja** em forma de controle, com uma barra de bateria que enche conforme a % do controle mais descarregado (e muda de cor), acompanhando o tema claro/escuro do Windows, e um menu de opções: posição (4 cantos), mostrar só com bateria baixa, alerta abaixo de 10%, notificações, atalho do controle, testar notificações e iniciar com o Windows (que se conserta sozinho se a inicialização sumir ou o .exe mudar de pasta, e avisa na tela quando abre com o Windows). O menu fica organizado em grupos: Overlay, Notificações, Controle, RivaTuner e Idioma.
+- **Ícone na bandeja** em forma de controle, com uma barra de bateria que enche conforme a % do controle mais descarregado (e muda de cor), acompanhando o tema claro/escuro do Windows, e um menu de opções: visual, tamanho, posição (4 cantos), mostrar só com bateria baixa, alerta abaixo de 10%, notificações, estilo dos sons, atalho do controle, testar notificações e iniciar com o Windows (que se conserta sozinho se a inicialização sumir ou o .exe mudar de pasta, e avisa na tela quando abre com o Windows). O menu fica organizado em grupos: Overlay, Notificações, Controle, RivaTuner e Idioma.
 - **Ferramenta de diagnóstico** (`tools/testar-bateria.ps1`), que confere o CRC32 dos pacotes, mostra os dados ao vivo e grava log da descarga.
 - Consumo de CPU desprezível: a leitura fica bloqueada esperando o próximo pacote do controle.
 
@@ -83,7 +93,7 @@ Toda alteração passa pela suíte de regressão antes de ser publicada:
 powershell -ExecutionPolicy Bypass -File tools\testes\rodar-testes.ps1
 ```
 
-São cerca de 40 testes: compilação sem avisos, lógica de decodificação, controles reais (CRC, alinhamento, MAC), programa rodando (janelas, notificações sem sobreposição, CPU, instância única, alerta abaixo de 10%) e consistência da documentação. O checklist manual e o histórico de bugs estão em [docs/PROTOCOLO-DE-TESTES.md](docs/PROTOCOLO-DE-TESTES.md).
+São mais de 40 testes: compilação sem avisos, lógica de decodificação, arte, textos, tamanhos e sons, controles reais (CRC, alinhamento, MAC), programa rodando (janelas, notificações sem sobreposição, CPU, instância única, alerta abaixo de 10%) e consistência da documentação. O checklist manual e o histórico de bugs estão em [docs/PROTOCOLO-DE-TESTES.md](docs/PROTOCOLO-DE-TESTES.md).
 
 ## Estrutura
 
@@ -92,18 +102,25 @@ São cerca de 40 testes: compilação sem avisos, lógica de decodificação, co
 │   ├── PadHid.cs         leitura HID (hid.dll / setupapi.dll), modelos, bateria, botões, CRC
 │   ├── XboxPad.cs        controles Xbox (bateria do Bluetooth, XInput no USB) e regras de bateria
 │   ├── Overlay.cs        overlay, bandeja, leitores por controle, conexão, alertas, Main()
-│   ├── Toast.cs          notificações animadas (janela com alpha por pixel)
+│   ├── Toast.cs          notificações animadas (pilha, entrada e saída)
+│   ├── Skin.cs           escolhe entre os dois visuais (8-bit e Legacy): medidas, cores e imagens
+│   ├── PixelArt.cs       visual 8-bit: fonte, ícones, overlay e avisos desenhados pixel a pixel
+│   ├── LegacyArt.cs      visual Legacy (clássico), redesenhado para cada tamanho de tela
+│   ├── PixelScale.cs     tamanho pela tela principal (Full HD, Quad HD, 4K) e do ícone da bandeja
+│   ├── LayeredSurface.cs janela com transparência por pixel, usada pelo overlay e pelos avisos
+│   ├── Texts.cs          textos dos avisos nos dois idiomas (curtos no 8-bit, longos no Legacy)
 │   ├── Lang.cs           idioma (português / inglês)
 │   ├── TrayIcon.cs       ícone da bandeja (controle + barra de bateria, pixel a pixel)
 │   ├── Rtss.cs           integração com o RivaTuner (texto dentro do jogo) e detecção de tela cheia exclusiva
 │   ├── Settings.cs       migração das configurações do nome antigo
 │   ├── Sounds.cs         efeitos sonoros 8-bit sintetizados (onda de pulso e triangular, WAV em memória)
+│   ├── LegacySounds.cs   efeitos sonoros clássicos (v1.2 a v1.7.1), também sintetizados
 │   └── AssemblyInfo.cs   versão e autoria
 ├── tools/
 │   ├── testar-bateria.ps1  diagnóstico: Verificar / AoVivo / Log
 │   ├── gerar-icone.ps1   gera o assets/icone.ico a partir da arte
 │   └── testes/rodar-testes.ps1  suíte de regressão
-├── assets/               ícone do programa (icone.ico) e a arte original
+├── assets/               ícone do programa (icone.ico), a arte original e o app.manifest (compatibilidade com a escala do Windows)
 ├── docs/
 │   ├── PROTOCOLO-DE-TESTES.md  protocolo, checklist manual, histórico de bugs
 │   └── img/              capturas de tela
@@ -137,14 +154,15 @@ São cerca de 40 testes: compilação sem avisos, lógica de decodificação, co
 - **Xbox (USB):** encontrado pelo XInput (`XInputGetCapabilitiesEx`, com VID/PID) quando o tipo de bateria é "com fio". O Xbox 360 virtual do ViGEm (PID `028E`) é ignorado.
 - O programa **só lê** os controles, com acesso compartilhado. Ele não manda comandos de LED, vibração ou gatilhos.
 
-## Limitações conhecidas (v1.8)
+## Limitações conhecidas (v1.9)
 
 - DualSense Edge, DS4 de 2ª geração, Xbox One S e Elite 2 estão implementados, mas ainda não foram testados.
 - **Xbox:** no cabo não há leitura de bateria ("USB mode"); no Bluetooth não há aviso de carregando/carga completa. Um Xbox 360 com fio de verdade usa o mesmo PID do virtual (`028E`) e fica de fora.
 - Os próprios controles informam a bateria só em **9 níveis** (de 12,5 em 12,5%).
 - A escala do DS4 **com cabo** (0 a 11) segue o DS4Windows e ainda não foi confirmada por medição.
 - **Tela cheia exclusiva:** em jogos **DX12** o overlay sempre aparece (o Windows simula a tela cheia; ✅ *Resident Evil 4 Remake*, com as otimizações de tela inteira ligadas e desligadas). Em jogos **DX9/10/11** aparece com as otimizações de tela inteira ligadas (✅ *Resident Evil Revelations*, DX9). Com elas **desligadas**, o jogo toma a tela e nenhuma janela aparece por cima: nesse caso, com o **RivaTuner** aberto, a bateria aparece **dentro do jogo** (✅ testado no *Resident Evil Revelations*, DX9, com as otimizações desligadas); sem ele, use o modo borderless.
-- Mostra só no monitor principal. Testado em escala de 100%.
+- Mostra só no monitor principal.
+- **Telas 4K:** os tamanhos Quad HD e 4K e a compatibilidade com a escala do Windows acima de 100% são novos na v1.9. ✅ Testado numa **TV 4K**; **ainda não** numa tela Quad HD. Se ficar pequeno ou grande demais, escolha o tamanho em bandeja > Overlay > Tamanho e conte como ficou numa Issue.
 - *Dica:* se o DualSense acende a luz de carga no USB do PC, mas a bateria não sobe e o overlay continua mostrando "via Bluetooth", o cabo provavelmente é só de carga ou tem mau contato nos fios de dados. Sem ser reconhecido, ele se limita a 0,1 A (norma USB). Use um cabo USB-C com dados.
 - **DS4Windows:** ✅ convive. Com o DS4Windows aberto, o overlay continua lendo o DualSense e o DS4, desde que a opção *"Hide DS4 Controller"* (modo exclusivo) esteja desligada. Com o **HidHide** escondendo o controle, ele fica invisível para este programa também. O DSX ainda não foi testado.
 
@@ -155,7 +173,8 @@ São cerca de 40 testes: compilação sem avisos, lógica de decodificação, co
 - [x] Suporte a controles de **Xbox**, com atalho L3+R3 (v1.3)
 - [x] Tradução para o **inglês** (v1.4)
 - [ ] Convivência garantida com **DS4Windows** (✅ básico funciona; falta o modo exclusivo e o HidHide) e **DSX**: o overlay não pode interferir na tradução de input e deve continuar enxergando o controle com esses programas ativos
-- [ ] Suporte a escala de tela (DPI) e a vários monitores
+- [x] Suporte à escala de tela (DPI) e tamanhos para Quad HD e 4K (v1.9; testado numa TV 4K)
+- [ ] Suporte a vários monitores
 
 ## Ajude a testar
 

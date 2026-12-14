@@ -18,6 +18,11 @@ $exe = Join-Path $root 'GamepadBatteryOverlay.exe'
 $results = New-Object System.Collections.ArrayList
 $inicio = Get-Date
 
+# Mesma régua do programa (PerMonitorV2, v1.9): sem isto, com a escala do Windows acima de 100%, as medidas das janelas
+# viriam divididas pela escala. Tem que ser antes de qualquer janela.
+Add-Type -Namespace GboTeste -Name Dpi -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetProcessDpiAwarenessContext(IntPtr c);'
+try { [void][GboTeste.Dpi]::SetProcessDpiAwarenessContext([IntPtr](-4)) } catch { }
+
 function Res($id, $nome, $status, $det) {
     [void]$results.Add([pscustomobject]@{ ID = $id; Teste = $nome; Resultado = $status; Detalhe = $det })
     $cor = @{ OK = 'Green'; FALHOU = 'Red'; PULADO = 'DarkYellow' }[$status]
@@ -59,8 +64,8 @@ Secao "2. Testes de unidade (lógica de leitura)"
 # ---------------------------------------------------------------------------------------------
 # Rtss.cs usa ponteiros (trava atômica do RivaTuner): compila com /unsafe, igual ao compilar.bat
 $cp = New-Object CodeDom.Compiler.CompilerParameters
-$cp.CompilerOptions = '/unsafe'; $cp.GenerateInMemory = $true; [void]$cp.ReferencedAssemblies.Add('System.dll'); [void]$cp.ReferencedAssemblies.Add('System.Core.dll')
-Add-Type -Path "$root\src\PadHid.cs", "$root\src\XboxPad.cs", "$root\src\Lang.cs", "$root\src\Rtss.cs" -CompilerParameters $cp
+$cp.CompilerOptions = '/unsafe'; $cp.GenerateInMemory = $true; [void]$cp.ReferencedAssemblies.Add('System.dll'); [void]$cp.ReferencedAssemblies.Add('System.Core.dll'); [void]$cp.ReferencedAssemblies.Add('System.Drawing.dll')
+Add-Type -Path @('PadHid', 'XboxPad', 'Lang', 'Rtss', 'PixelScale', 'PixelArt', 'LegacyArt', 'Skin', 'Texts' | ForEach-Object { "$root\src\$_.cs" }) -CompilerParameters $cp
 
 # RivaTuner simulado: cria uma memória compartilhada no mesmo formato da do RTSS (8 espaços), sem tocar no RTSS de verdade
 $RTSS_ENTRY = 299520; $RTSS_ARR = 96
@@ -141,6 +146,42 @@ Check 'U4' 'Atalho: Mute (PS5) e L3+R3 juntos (PS4)' {
         $buf = New-Object byte[] 80; $buf[$c[2]] = [byte]$c[3]
         if ([PadHid]::TogglePressed($d, $buf) -ne $c[4]) { return ("{0} bt={1} byte{2}=0x{3:X2}: esperado {4}" -f $c[0], $c[1], $c[2], $c[3], $c[4]) }
     }
+    $true
+}
+Check 'U11' 'Botões do atalho no PS4 e Xbox: só a combinação escolhida dispara, inteira; o Mute do PS5 não muda' {
+    # combinação, byte do PS4 e botões do XInput que valem, e os que não valem (um botão faltando ou a combinação dos outros)
+    $casos = @(@(0, 0xC0, 0x00C0, @(0x40, 0x80, 0x30, 0x13), @(0x40, 0x80, 0x30, 0x320)),
+               @(1, 0x30, 0x0030, @(0x10, 0x20, 0xC0, 0x13), @(0x10, 0x20, 0xC0, 0x320)),
+               @(2, 0x13, 0x0320, @(0x03, 0x11, 0x12, 0x10, 0xC0), @(0x300, 0x120, 0x220, 0x20, 0xC0)))
+    $ps4 = New-Object PadDevice; $ps4.Model = 'DualShock4'; $ps4.Bluetooth = $true
+    $ps5 = New-Object PadDevice; $ps5.Model = 'DualSense'; $ps5.Bluetooth = $true
+    try {
+        foreach ($c in $casos) {
+            [Shortcut]::Combo = $c[0]; $n = [Shortcut]::MenuName($c[0])
+            $buf = New-Object byte[] 80; $buf[8] = [byte]$c[1]
+            if (-not [PadHid]::TogglePressed($ps4, $buf)) { return "${n}: não disparou no PS4" }
+            if (-not [XboxHid]::TogglePressed([uint16]$c[2])) { return "${n}: não disparou no Xbox" }
+            foreach ($b in $c[3]) { $buf[8] = [byte]$b; if ([PadHid]::TogglePressed($ps4, $buf)) { return ("{0}: PS4 disparou com 0x{1:X2}" -f $n, $b) } }
+            foreach ($b in $c[4]) { if ([XboxHid]::TogglePressed([uint16]$b)) { return ("{0}: Xbox disparou com 0x{1:X4}" -f $n, $b) } }
+            $buf = New-Object byte[] 80; $buf[11] = 4; if (-not [PadHid]::TogglePressed($ps5, $buf)) { return "${n}: o Mute do PS5 parou de funcionar" }
+        }
+        foreach ($v in -1, 3, 99) { if ([Shortcut]::Valid($v) -ne 0) { return "valor $v no registro deveria virar o padrão" } }
+        $true
+    }
+    finally { [Shortcut]::Combo = 0 }
+}
+Check 'U12' 'Segurar o atalho: dispara uma vez, só depois de 1 s; soltar antes não dispara; sem "segurar", dispara no aperto' {
+    $d = New-Object PressDetector
+    if ($d.Update($true, 0, 0)) { return "disparou com o botão já apertado ao conectar" }
+    [void]$d.Update($false, 10, 0)
+    if (-not $d.Update($true, 20, 0)) { return "sem segurar: não disparou no aperto" }
+    if ($d.Update($true, 5000, 0)) { return "sem segurar: disparou duas vezes" }
+    $d = New-Object PressDetector; [void]$d.Update($false, 0, 1000)
+    if ($d.Update($true, 100, 1000) -or $d.Update($true, 1000, 1000)) { return "disparou antes de 1 s" }
+    if (-not $d.Pending($true, 1100, 1000) -or -not $d.Update($true, 1100, 1000)) { return "não disparou depois de 1 s" }
+    if ($d.Update($true, 9000, 1000)) { return "segurando, disparou de novo" }
+    [void]$d.Update($false, 9100, 1000); [void]$d.Update($true, 9200, 1000); [void]$d.Update($false, 9900, 1000)
+    if ($d.Update($true, 10300, 1000)) { return "dois apertos curtos contaram como um longo" }
     $true
 }
 Check 'U5' 'Modelos reconhecidos pelo PID' {
@@ -231,9 +272,9 @@ Check 'L1' 'Idioma: troca português/inglês e textos traduzidos (sem info / no 
 
 Add-Type -AssemblyName System.Drawing
 Add-Type -Path "$root\src\TrayIcon.cs" -ReferencedAssemblies System.Drawing
-Check 'T1' 'Ícone da bandeja: controle + barra que enche com a %, nos tamanhos 16/20/24 e nos temas claro/escuro' {
+Check 'T1' 'Ícone da bandeja: controle + barra que enche com a %, nos tamanhos 16 a 64 e nos temas claro/escuro' {
     $verde = [Drawing.Color]::FromArgb(90, 210, 110)
-    foreach ($sz in 16, 20, 24) { $b = [TrayIcon]::Draw($sz, 50, $verde, $false); if ($b.Width -ne $sz -or $b.Height -ne $sz) { return "pedido $sz px, veio $($b.Width)x$($b.Height)" } }
+    foreach ($sz in 16, 20, 24, 32, 40, 48, 64) { $b = [TrayIcon]::Draw($sz, 50, $verde, $false); if ($b.Width -ne $sz -or $b.Height -ne $sz) { return "pedido $sz px, veio $($b.Width)x$($b.Height)" } }
     $casos = @(@(12, 100, 12), @(12, 0, 0), @(12, 1, 1), @(12, 50, 6), @(17, 100, 17), @(17, 12, 2))
     foreach ($c in $casos) { $w = [TrayIcon]::FillWidth($c[0], $c[1]); if ($w -ne $c[2]) { return "FillWidth($($c[0]), $($c[1])%) = $w, esperado $($c[2])" } }
     # 16 px: barra interna começa em (1,11); 100% pinta até x=12; 0% não pinta
@@ -243,6 +284,13 @@ Check 'T1' 'Ícone da bandeja: controle + barra que enche com a %, nos tamanhos 
     if ($vazio.GetPixel(1, 11).A -ne 0) { return "0%: a barra foi pintada" }
     $meio = [TrayIcon]::Draw(16, 50, $verde, $false)
     if ($meio.GetPixel(6, 12).ToArgb() -ne $verde.ToArgb() -or $meio.GetPixel(7, 12).A -ne 0) { return "50%: a barra deveria ir até x=6" }
+    # escala de 200% ou mais (v1.9): o desenho é ampliado por inteiro e ocupa o ícone todo, em vez de ficar pequeno no meio
+    foreach ($c in @(32, 16, 2), @(48, 24, 2), @(64, 16, 4)) {
+        $g = [TrayIcon]::Draw($c[0], 50, $verde, $false); $p = [TrayIcon]::Draw($c[1], 50, $verde, $false)
+        for ($y = 0; $y -lt $c[0]; $y++) { for ($x = 0; $x -lt $c[0]; $x++) {
+            if ($g.GetPixel($x, $y).ToArgb() -ne $p.GetPixel([Math]::Floor($x / $c[2]), [Math]::Floor($y / $c[2])).ToArgb()) { return "$($c[0]) px não é o desenho de $($c[1]) px ampliado $($c[2])x" }
+        } }
+    }
     # tema: controle claro na barra escura, escuro na barra clara
     $esc = [TrayIcon]::Draw(16, 50, $verde, $false).GetPixel(5, 3); $cla = [TrayIcon]::Draw(16, 50, $verde, $true).GetPixel(5, 3)
     if ($esc.ToArgb() -ne [TrayIcon]::LightInk.ToArgb() -or $cla.ToArgb() -ne [TrayIcon]::DarkInk.ToArgb()) { return "cor do controle não segue o tema" }
@@ -251,6 +299,68 @@ Check 'T1' 'Ícone da bandeja: controle + barra que enche com a %, nos tamanhos 
     if ($nada.GetPixel(5, 3).A -ge 255 -or $nada.GetPixel(1, 11).A -ne 0) { return "sem controle: deveria ficar apagado e vazio" }
     $true
 }
+Check 'P1' 'Tamanho pela tela: 2x Full HD, 3x Quad HD, 4x 4K, inclusive ultrawide e em pé; opção manual vale sempre' {
+    $casos = @(1280, 720, 2), @(1366, 768, 2), @(1920, 1080, 2), @(1920, 1200, 2), @(2560, 1080, 2), @(1080, 1920, 2), @(2560, 1440, 3), @(3440, 1440, 3), @(2560, 1600, 3), @(3840, 2160, 4), @(2160, 3840, 4), @(5120, 2160, 4), @(0, 0, 2)
+    foreach ($c in $casos) { $f = [PixelScale]::Factor(0, $c[0], $c[1]); if ($f -ne $c[2]) { return "$($c[0])x$($c[1]): ${f}x, esperado $($c[2])x" } }
+    foreach ($m in 1, 2, 3) { foreach ($t in @(1920, 1080), @(3840, 2160)) { if ([PixelScale]::Factor($m, $t[0], $t[1]) -ne $m + 1) { return "modo manual $m não foi respeitado em $($t -join 'x')" } } }
+    $true
+}
+function New-Row($tag, $pct, $chg, $full, $label) { $r = New-Object PixelRow; $r.Tag = $tag; $r.Percent = $pct; $r.Charging = $chg; $r.Full = $full; if ($label) { $r.Label = $label }; $r }
+Check 'P2' 'Textos dos avisos: nos 2 idiomas e com qualquer controle, cabem inteiros no 8-bit e a fonte tem todas as letras' {
+    $nomes = 'DualSense', 'DualSense Edge', 'DualShock 4', 'Xbox Series', 'Xbox Elite 2', 'Xbox One', 'Controle Xbox', 'Xbox controller'
+    try {
+        foreach ($l in 'pt', 'en') {
+            [Lang]::Apply($l)
+            $avisos = @([Texts]::All($nomes))
+            foreach ($c in 0, 1, 2) { foreach ($h in $false, $true) { [Shortcut]::Combo = $c; [Shortcut]::Hold = $h; $avisos += , @([Texts]::Hidden, [Texts]::HiddenSub, '0') } }
+            foreach ($a in $avisos) {
+                if (-not [PixelArt]::Fits($a[0], $a[1], $a[2] -eq '1')) { return "não cabe ($l): $($a[0]) | $($a[1])" }
+                foreach ($c in ($a[0] + $a[1]).ToCharArray()) { if ($c -ne "`n" -and -not [PixelFont]::Has($c)) { return "a fonte não tem '$c' ($l): $($a[0]) | $($a[1])" } }
+            }
+        }
+        foreach ($c in 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789%?!.,:·()/+-ÁÀÂÃÉÊÍÓÔÕÚÇ'.ToCharArray()) { if (-not [PixelFont]::Has($c)) { return "a fonte não tem '$c'" } }
+        if ([PixelFont]::Has([char]0x20AC)) { return "caractere desconhecido deveria ser acusado" }
+        $true
+    }
+    finally { [Lang]::Apply('pt'); [Shortcut]::Combo = 0; [Shortcut]::Hold = $false }
+}
+Check 'P3' 'Overlay: cada estado tem a sua imagem (níveis, carregando, completa, "?", USB mode), nos 2 visuais e 3 tamanhos, no tamanho certo' {
+    $estados = [ordered]@{ '75%' = (New-Row 'PS5' 75 $false $false); '45%' = (New-Row 'PS5' 45 $false $false); '5%' = (New-Row 'PS5' 5 $false $false); '45% carregando' = (New-Row 'PS5' 45 $true $false)
+        '100%' = (New-Row 'PS5' 100 $false $false); 'completa' = (New-Row 'PS5' 100 $false $true); 'falhou' = (New-Row 'PS5' -1 $false $false); 'PS4' = (New-Row 'PS4' 75 $false $false); 'USB' = (New-Row 'XBOX' 0 $false $false 'USB mode') }
+    $antes = [PixelScale]::Current
+    try {
+        foreach ($leg in $false, $true) { foreach ($f in 2, 3, 4) {
+            [Skin]::Legacy = $leg; [PixelScale]::Current = $f; $vistos = @{}; $v = "$(if ($leg) { 'Legacy' } else { '8-bit' }) ${f}x"
+            foreach ($e in $estados.Keys) {
+                $b = [Skin]::Overlay([PixelRow[]]@($estados[$e]))
+                if ($b.Width -ne [Skin]::OverlayW -or $b.Height -ne [Skin]::LineH) { return "${v}: imagem $($b.Width)x$($b.Height), esperado $([Skin]::OverlayW)x$([Skin]::LineH)" }
+                $ms = New-Object IO.MemoryStream; $b.Save($ms, [Drawing.Imaging.ImageFormat]::Bmp); $h = [BitConverter]::ToString([Security.Cryptography.SHA1]::Create().ComputeHash($ms.ToArray())); $b.Dispose()
+                if ($vistos[$h]) { return "${v}: '$e' ficou igual a '$($vistos[$h])'" }; $vistos[$h] = $e
+            }
+            $t = [Skin]::Toast('Pad', 'Blue', 'DualSense conectado', 'via Bluetooth', 65, $false)
+            if ($t.Width -ne [Skin]::ToastW + 2 * [Skin]::Shadow -or $t.Height -ne [Skin]::ToastH + 2 * [Skin]::Shadow) { return "${v}: aviso com $($t.Width)x$($t.Height)" }
+        } }
+        # em Full HD o Legacy tem as medidas de sempre
+        [Skin]::Legacy = $true; [PixelScale]::Current = 2
+        if ([Skin]::OverlayW -ne 128 -or [Skin]::LineH -ne 32 -or [Skin]::ToastW -ne 344 -or [Skin]::ToastH -ne 84 -or [Skin]::Margin -ne 12) { return "Legacy em Full HD mudou de tamanho" }
+        $true
+    }
+    finally { [Skin]::Legacy = $false; [PixelScale]::Current = $antes }
+}
+Check 'P4' 'Arte 8-bit nítida: cada pixel da arte vira um quadrado exato de 2x2, 3x3 ou 4x4, sem borrão' {
+    $c = [PixelArt]::Toast('Warning', [PixelArt]::Red, 'Bateria muito baixa', 'Carregue o DualShock 4', 5)
+    foreach ($f in 2, 3, 4) {
+        $b = $c.Upscale($f)
+        for ($y = 0; $y -lt $b.Height; $y += 3) { for ($x = 0; $x -lt $b.Width; $x += 5) {
+            if ($b.GetPixel($x, $y).ToArgb() -ne $c.Get([Math]::Floor($x / $f), [Math]::Floor($y / $f)).ToArgb()) { return "${f}x: pixel ($x,$y) diferente da arte" }
+        } }
+        $b.Dispose()
+    }
+    $casos = @(0, 0), @(1, 1), @(20, 1), @(21, 2), @(50, 3), @(80, 4), @(81, 5), @(100, 5), @(-1, 0)
+    foreach ($k in $casos) { $n = [PixelArt]::Blocks($k[0], 5); if ($n -ne $k[1]) { return "$($k[0])% acende $n bloco(s), esperado $($k[1])" } }
+    $true
+}
+
 Check 'T2' 'Ícone do .exe: assets\icone.ico válido (16 a 256 px) e embutido no programa' {
     $ico = [IO.File]::ReadAllBytes("$root\assets\icone.ico")
     if ([BitConverter]::ToUInt16($ico, 0) -ne 0 -or [BitConverter]::ToUInt16($ico, 2) -ne 1) { return "cabeçalho do .ico inválido" }
@@ -398,7 +508,7 @@ Check 'S2' 'Aberto com o Windows: reconhece pela marca OU por abrir logo depois 
     $true
 }
 
-Add-Type -Path "$root\src\Sounds.cs"
+Add-Type -Path "$root\src\Sounds.cs", "$root\src\LegacySounds.cs"
 Check 'U7' 'Efeitos sonoros: WAV válido, curto e com volume discreto' {
     foreach ($k in [Enum]::GetValues([Sfx])) {
         $b = [SoundFx]::Wav($k)
@@ -437,6 +547,22 @@ Check 'U9' 'Efeitos sonoros em estilo 8-bit: ondas em degraus, todos diferentes,
         if (($z[1] - $z[0]) * $par[1] -le 0) { return "$($par[0]): deveria $(if ($par[1] -gt 0) { 'subir' } else { 'descer' }) ($($z[0]) -> $($z[1]))" }
     }
     $true
+}
+
+Check 'U10' 'Sons Legacy: iguais, byte a byte, aos clássicos da v1.7.1, e diferentes dos 8-bit' {
+    $classicos = @{ Connect = '268563D137C9E1688E56680D6109E44D6DD40C5F'; Disconnect = 'FDC29058E83CEFC232881F1D1B61B9F08128A9E8'; Charging = '4F487AD99D966183B3C15C55D3E928FAC220C5CC'; Full = 'AE658FB4FE4790146EE106CDFF472B9F666A735E'
+        Unplug = '0BA999219AD706DE912660B4CC3ADFB6964AA67D'; Low = 'F0FBE7DB8DA6CCFA09ED122FA79101368A12CAA9'; Hide = '375523C32AC2D852EAAC712E46FB755A4E336741'; Show = '812A24A42030385D84DBB33F0073FEFD2C71CF95' }
+    $sha = [Security.Cryptography.SHA1]::Create()
+    try {
+        foreach ($k in [Enum]::GetValues([Sfx])) {
+            [SoundFx]::Legacy = $true; $h = [BitConverter]::ToString($sha.ComputeHash([SoundFx]::Wav($k))) -replace '-', ''
+            if ($h -ne $classicos["$k"]) { return "${k}: o som Legacy não é mais o clássico" }
+            [SoundFx]::Legacy = $false
+            if ($h -eq ([BitConverter]::ToString($sha.ComputeHash([SoundFx]::Wav($k))) -replace '-', '')) { return "${k}: 8-bit e Legacy iguais" }
+        }
+        $true
+    }
+    finally { [SoundFx]::Legacy = $false }
 }
 
 # ---------------------------------------------------------------------------------------------
@@ -520,10 +646,19 @@ public static class TestWin {
 }
 "@
 Add-Type -AssemblyName System.Windows.Forms
-$wa = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
 $corner = 'TR'; $notifyOn = $true
 try { $k = Get-ItemProperty 'HKCU:\Software\GamepadBatteryOverlay' -ErrorAction Stop; if ($k.Corner) { $corner = $k.Corner }; if ($null -ne $k.Notify) { $notifyOn = $k.Notify -eq 1 } } catch { }
-$OVERLAY_W = 128; $TOAST_W = 380; $SH = 18
+
+# Medidas esperadas das janelas para um visual (0 = 8-bit, 1 = Legacy) e um tamanho (0 = automático, 1 a 3), calculadas pelo próprio Skin
+function Use-Skin([int]$visual, [int]$tamanho) {
+    [Skin]::Legacy = $visual -eq 1
+    [void][PixelScale]::Refresh($tamanho)
+    $script:wa = [PixelScale]::WorkArea; $script:OVERLAY_W = [Skin]::OverlayW; $script:LINHA = [Skin]::LineH
+    $script:SH = [Skin]::Shadow; $script:TOAST_W = [Skin]::ToastW + 2 * $SH; $script:MARGEM = [Skin]::Margin
+}
+$meuVisual = 0; $meuTamanho = 0   # o que o usuário escolheu na bandeja
+try { $k = Get-ItemProperty 'HKCU:\Software\GamepadBatteryOverlay' -ErrorAction Stop; if ($k.Style -eq 1) { $meuVisual = 1 }; if ($k.Size -ge 1 -and $k.Size -le 3) { $meuTamanho = $k.Size } } catch { }
+Use-Skin $meuVisual $meuTamanho
 
 function Stop-App { Get-Process GamepadBatteryOverlay -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep -Milliseconds 600 }
 # --mudo: os testes não tocam som no PC de quem está testando
@@ -593,13 +728,13 @@ else {
     Check 'A1' 'Overlay aparece com uma linha por controle' {
         if (-not $temControle) { if ($ov) { return "overlay visível sem controle" } else { return 'PULADO: nenhum controle conectado' } }
         if (-not $ov) { return "overlay não apareceu em 6 s" }
-        if ($ov.Ht -ne 32 * $nLogicos) { return "altura $($ov.Ht), esperado $(32 * $nLogicos) ($nLogicos controle(s))" }
+        if ($ov.Ht -ne $LINHA * $nLogicos) { return "altura $($ov.Ht), esperado $($LINHA * $nLogicos) ($nLogicos controle(s))" }
         $true
     }
     Check 'A2' "Overlay no canto configurado ($corner)" {
         if (-not $ov) { return 'PULADO: overlay não visível' }
-        $x = if ($corner.EndsWith('L')) { $wa.Left + 12 } else { $wa.Right - $OVERLAY_W - 12 }
-        $y = if ($corner.StartsWith('B')) { $wa.Bottom - $ov.Ht - 12 } else { $wa.Top + 12 }
+        $x = if ($corner.EndsWith('L')) { $wa.Left + $MARGEM } else { $wa.Right - $OVERLAY_W - $MARGEM }
+        $y = if ($corner.StartsWith('B')) { $wa.Bottom - $ov.Ht - $MARGEM } else { $wa.Top + $MARGEM }
         if ([Math]::Abs($ov.X - $x) -gt 1 -or [Math]::Abs($ov.Y - $y) -gt 1) { return "em ($($ov.X),$($ov.Y)), esperado ($x,$y)" }
         $true
     }
@@ -720,7 +855,7 @@ else {
         Start-Sleep -Milliseconds 3500
         $o = Wait-Overlay $p 6000
         if (-not $o) { return "overlay não apareceu" }
-        if ($o.Ht -ne 32 * ($nLogicos + 1)) { return "altura $($o.Ht), esperado $(32 * ($nLogicos + 1)) ($nLogicos controle(s) + o Xbox simulado)" }
+        if ($o.Ht -ne $LINHA * ($nLogicos + 1)) { return "altura $($o.Ht), esperado $($LINHA * ($nLogicos + 1)) ($nLogicos controle(s) + o Xbox simulado)" }
         $true
     }
 
@@ -749,6 +884,7 @@ else {
     $cfg = 'GBO_TesteConfig'; $hkCfg = "HKCU:\Software\$cfg"
     Check 'A18' '"Mostrar overlay" fica salvo: fechar e abrir mantém oculto/visível, pelo menu e pelo atalho (bug corrigido v1.8)' {
         Remove-Item $hkCfg -Recurse -Force -ErrorAction SilentlyContinue
+        Use-Skin 0 0
         try {
             New-Item $hkCfg -Force | Out-Null
             # o Xbox simulado garante uma linha no overlay mesmo sem controle; ForceLow=0: bateria baixa de verdade não força
@@ -769,15 +905,16 @@ else {
             }
             $true
         }
-        finally { Stop-App; Remove-Item $hkCfg -Recurse -Force -ErrorAction SilentlyContinue }
+        finally { Stop-App; Use-Skin $meuVisual $meuTamanho; Remove-Item $hkCfg -Recurse -Force -ErrorAction SilentlyContinue }
     }
 
     Check 'A19' 'Opções da bandeja não voltam ao padrão ao fechar e abrir' {
         Remove-Item $hkCfg -Recurse -Force -ErrorAction SilentlyContinue
+        Use-Skin 1 2
         try {
             New-Item $hkCfg -Force | Out-Null
             # tudo diferente do padrão
-            $op = [ordered]@{ OverlayHidden = 0; OnlyLow = 1; ForceLow = 0; Notify = 0; Sounds = 0; StartupNotice = 0; MuteToggle = 0; BatteryScale = 1; Rtss = 2; StartWithWindows = 0 }
+            $op = [ordered]@{ OverlayHidden = 0; OnlyLow = 1; ForceLow = 0; Notify = 0; Sounds = 0; StartupNotice = 0; MuteToggle = 0; BatteryScale = 1; Rtss = 2; StartWithWindows = 0; Style = 1; Size = 2; SoundStyle = 1; ShortcutCombo = 2; ShortcutHold = 1 }
             foreach ($n in $op.Keys) { Set-ItemProperty $hkCfg -Name $n -Value $op[$n] -Type DWord }
             Set-ItemProperty $hkCfg -Name Corner -Value 'BL'; Set-ItemProperty $hkCfg -Name Language -Value 'en'
             foreach ($vez in 1, 2) { $px = Start-App @('--config', $cfg); Start-Sleep -Milliseconds 2000; if ($px.HasExited) { return "o programa fechou sozinho" } }
@@ -789,19 +926,70 @@ else {
             Set-ItemProperty $hkCfg -Name OnlyLow -Value 0 -Type DWord
             $px = Start-App @('--config', $cfg, '--teste-xbox-usb'); $o = Wait-Overlay $px 6000
             if (-not $o) { return "overlay não apareceu" }
-            if ([Math]::Abs($o.X - ($wa.Left + 12)) -gt 1 -or [Math]::Abs($o.Y + $o.Ht + 12 - $wa.Bottom) -gt 1) { return "não abriu no canto salvo (inferior esquerdo): ($($o.X),$($o.Y))" }
+            if ([Math]::Abs($o.X - ($wa.Left + $MARGEM)) -gt 1 -or [Math]::Abs($o.Y + $o.Ht + $MARGEM - $wa.Bottom) -gt 1) { return "não abriu no canto salvo (inferior esquerdo): ($($o.X),$($o.Y))" }
             $true
         }
-        finally { Stop-App; Remove-Item $hkCfg -Recurse -Force -ErrorAction SilentlyContinue }
+        finally { Stop-App; Use-Skin $meuVisual $meuTamanho; Remove-Item $hkCfg -Recurse -Force -ErrorAction SilentlyContinue }
     }
 
-    Check 'A10' 'Exportar sons (--exportar-sons) gera os 8 arquivos .wav' {
-        $dir = Join-Path $env:TEMP ("dso-sons-" + [Guid]::NewGuid().ToString('N'))
-        $px = Start-Process $exe -ArgumentList @('--exportar-sons', "`"$dir`"") -PassThru
-        if (-not $px.WaitForExit(10000)) { $px.Kill(); return "não terminou em 10 s" }
-        $n = @(Get-ChildItem $dir -Filter *.wav -ErrorAction SilentlyContinue).Count
-        Remove-Item $dir -Recurse -Force -ErrorAction SilentlyContinue
-        if ($n -ne [Enum]::GetValues([Sfx]).Length) { return "gerou $n arquivo(s)" }
+    Check 'A22' 'Configuração estragada no registro (tipo errado, fora da faixa): o programa abre com o padrão' {
+        Remove-Item $hkCfg -Recurse -Force -ErrorAction SilentlyContinue
+        Use-Skin 0 0
+        try {
+            New-Item $hkCfg -Force | Out-Null
+            foreach ($n in 'OnlyLow', 'Notify', 'Style', 'SoundStyle', 'BatteryScale', 'OverlayHidden') { Set-ItemProperty $hkCfg -Name $n -Value 'abc' }
+            Set-ItemProperty $hkCfg -Name Size -Value 99 -Type DWord; Set-ItemProperty $hkCfg -Name Rtss -Value 77 -Type DWord; Set-ItemProperty $hkCfg -Name ShortcutCombo -Value 42 -Type DWord; Set-ItemProperty $hkCfg -Name Corner -Value 5 -Type DWord
+            Set-ItemProperty $hkCfg -Name StartWithWindows -Value 0 -Type DWord
+            $px = Start-App @('--config', $cfg, '--teste-xbox-usb'); $o = Wait-Overlay $px 6000
+            if ($px.HasExited) { return "o programa não abriu" }
+            if (-not $o) { return "overlay não apareceu no tamanho padrão" }
+            $true
+        }
+        finally { Stop-App; Use-Skin $meuVisual $meuTamanho; Remove-Item $hkCfg -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+
+    Check 'A20' 'Visual 8-bit e Legacy em Full HD, Quad HD e 4K: janela com o tamanho certo, no canto, e avisos sem cobrir o overlay' {
+        $t = @('auto', 'fullhd', 'quadhd', '4k')
+        try {
+            foreach ($v in 0, 1) { foreach ($m in 1, 2, 3) {
+                Use-Skin $v $m; $q = "$(('8-bit', 'Legacy')[$v]) $($t[$m])"
+                $px = Start-App @('--teste-xbox-usb', '--demo', '--visual', ('8bit', 'legacy')[$v], '--tamanho', $t[$m])
+                $r = Watch-Overlap $px 4; if ($r -is [string]) { return "${q}: $r" }
+                if ($r.MaxToasts -lt 1) { return "${q}: nenhum aviso com a largura esperada ($TOAST_W px)" }
+                $o = Wait-Overlay $px 3000
+                if (-not $o) { return "${q}: overlay com a largura esperada ($OVERLAY_W px) não apareceu" }
+                if ($o.Ht -ne $LINHA * ($nLogicos + 1)) { return "${q}: altura $($o.Ht), esperado $($LINHA * ($nLogicos + 1))" }
+                $x = if ($corner.EndsWith('L')) { $wa.Left + $MARGEM } else { $wa.Right - $OVERLAY_W - $MARGEM }
+                $y = if ($corner.StartsWith('B')) { $wa.Bottom - $o.Ht - $MARGEM } else { $wa.Top + $MARGEM }
+                if ([Math]::Abs($o.X - $x) -gt 1 -or [Math]::Abs($o.Y - $y) -gt 1) { return "${q}: em ($($o.X),$($o.Y)), esperado ($x,$y)" }
+                foreach ($w in @(Wins $px | Where-Object Kind -eq 'toast')) { if ($w.X -lt $wa.Left -or $w.X + $w.W -gt $wa.Right) { return "${q}: aviso saindo da tela" } }
+            } }
+            $true
+        }
+        finally { Stop-App; Use-Skin $meuVisual $meuTamanho }
+    }
+
+    Check 'A21' 'Programa compatível com a escala do Windows (PerMonitorV2): não é esticado e borrado em 4K' {
+        Add-Type -Namespace GboTeste -Name Aware -MemberDefinition '[DllImport("shcore.dll")] public static extern int GetProcessDpiAwareness(IntPtr p, out int v);'
+        $px = Start-App; Start-Sleep -Milliseconds 800; $v = -1
+        if ([GboTeste.Aware]::GetProcessDpiAwareness($px.Handle, [ref]$v) -ne 0) { return 'PULADO: este Windows não informa' }
+        if ($v -ne 2) { return "nível $v, esperado 2 (por monitor): o app.manifest entrou na compilação?" }
+        $true
+    }
+    Stop-App
+
+    Check 'A10' 'Exportar sons (--exportar-sons) gera os 8 arquivos .wav, 8-bit e Legacy (--sons-legacy)' {
+        $h = @()
+        foreach ($extra in '', '--sons-legacy') {
+            $dir = Join-Path $env:TEMP ("dso-sons-" + [Guid]::NewGuid().ToString('N'))
+            $px = Start-Process $exe -ArgumentList (@('--exportar-sons', "`"$dir`"", $extra) | Where-Object { $_ }) -PassThru
+            if (-not $px.WaitForExit(10000)) { $px.Kill(); return "não terminou em 10 s" }
+            $n = @(Get-ChildItem $dir -Filter *.wav -ErrorAction SilentlyContinue).Count
+            if ($n) { $h += (Get-FileHash (Join-Path $dir 'connect.wav')).Hash }
+            Remove-Item $dir -Recurse -Force -ErrorAction SilentlyContinue
+            if ($n -ne [Enum]::GetValues([Sfx]).Length) { return "gerou $n arquivo(s) $extra" }
+        }
+        if ($h[0] -eq $h[1]) { return "--sons-legacy gerou os mesmos sons" }
         $true
     }
 }
@@ -824,7 +1012,7 @@ Check 'D1' "Versão $ver igual em Leia-me, ReadMe, README, CHANGELOG e modelo de
     $true
 }
 Check 'D2' 'Arquivos obrigatórios do repositório presentes' {
-    $faltam = @('README.md', 'Leia-me.txt', 'ReadMe.txt', 'LICENSE', 'CHANGELOG.md', '.gitignore', 'compilar.bat', 'docs\PROTOCOLO-DE-TESTES.md', 'assets\icone.ico', 'tools\gerar-icone.ps1') | Where-Object { -not (Test-Path (Join-Path $root $_)) }
+    $faltam = @('README.md', 'Leia-me.txt', 'ReadMe.txt', 'LICENSE', 'CHANGELOG.md', '.gitignore', 'compilar.bat', 'docs\PROTOCOLO-DE-TESTES.md', 'assets\icone.ico', 'assets\app.manifest', 'tools\gerar-icone.ps1') | Where-Object { -not (Test-Path (Join-Path $root $_)) }
     if ($faltam) { return "faltam: $($faltam -join ', ')" }
     $true
 }
